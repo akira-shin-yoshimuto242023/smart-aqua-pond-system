@@ -1,0 +1,62 @@
+CREATE DATABASE IF NOT EXISTS aquapond_db;
+USE aquapond_db;
+
+CREATE TABLE IF NOT EXISTS sensor_readings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+    temperature DECIMAL(4,1) NOT NULL,
+    ph_level DECIMAL(3,1) NOT NULL,
+    ammonia_level DECIMAL(4,2) NOT NULL,
+    feed_weight DECIMAL(5,2) NOT NULL,
+    status VARCHAR(20) DEFAULT 'NORMAL'
+);
+
+CREATE TABLE IF NOT EXISTS ai_alerts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+    alert_type VARCHAR(50) NOT NULL,
+    species VARCHAR(50) NOT NULL,
+    image_path VARCHAR(255),
+    probable_cause VARCHAR(255),
+    is_resolved BOOLEAN DEFAULT FALSE
+);
+
+CREATE TABLE IF NOT EXISTS fish_inventory (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    species VARCHAR(50) NOT NULL,
+    status ENUM('Alive', 'Dead', 'Sold') DEFAULT 'Alive',
+    date_added DATETIME DEFAULT CURRENT_TIMESTAMP,
+    date_deceased DATETIME,
+    cause_of_death VARCHAR(255),
+    estimated_weight_grams INT
+);
+
+CREATE TABLE IF NOT EXISTS feed_inventory (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    date DATE DEFAULT (CURRENT_DATE),
+    feed_added_kg DECIMAL(5,2) NOT NULL,
+    feed_consumed_kg DECIMAL(5,2) DEFAULT 0.00,
+    current_stock_kg DECIMAL(5,2) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS feed_schedule (
+    id INT PRIMARY KEY,
+    feed_time TIME NOT NULL,
+    amount_grams INT NOT NULL,
+    interval_hours INT NOT NULL DEFAULT 24,
+    is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    last_run_date DATE NULL,
+    last_run_at DATETIME NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role ENUM('admin', 'farmer') DEFAULT 'admin'
+);
+
+-- Create the admin password hash using: npm run set-admin
+-- Do not insert a plaintext password or a placeholder hash.
