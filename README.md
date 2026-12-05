@@ -54,6 +54,8 @@ Test:
 - http://localhost:5000/api/health
 - http://localhost:5000/api/db-health
 
+The API listens on all interfaces (`HOST=0.0.0.0`) so the ESP32 can reach it over the LAN; set `HOST=127.0.0.1` in `backend/.env` to keep it local to this computer. Windows Firewall must allow Node.js on the private network. The ESP32 reaches the API at this computer's LAN address, e.g. `http://192.168.1.34:5000`, not `localhost`.
+
 ## 3. Frontend
 Open another terminal:
 ```powershell
@@ -80,9 +82,53 @@ Use the username and password configured in `backend/.env` when running `npm run
 ## Arduino relay control
 `arduino/smart-aqua-relay/smart-aqua-relay.ino` runs on an ESP32 and applies the relay states saved by the backend.
 
-1. Set `WIFI_SSID`, `WIFI_PASSWORD`, `CONTROLS_URL` (the backend computer's LAN address, e.g. `http://192.168.1.20:5000/api/controls/device`), and `DEVICE_API_KEY` to the value in `backend/.env`.
-2. Match `RELAY_PINS` to your wiring and set `RELAY_ACTIVE_LOW` to `true` for common high-trigger relay modules.
-3. Flash the board. It polls `GET /api/controls/device` once a second and drives the pins; dashboard toggles reach the relays within about a second.
+1. Set `WIFI_SSID`, `WIFI_PASSWORD` and `BACKEND_URL` (the backend computer's LAN address, e.g. `http://192.168.1.20:5000`) in the sketch.
+2. Create `arduino/smart-aqua-relay/device_secrets.h` with the key from `backend/.env` (the sketch includes this header, and `.gitignore` keeps it out of git):
+
+```cpp
+#define DEVICE_API_KEY "the-value-of-DEVICE_API_KEY"
+```
+
+3. Match `RELAY_PINS` to your wiring. Leave `RELAY_ACTIVE_LOW` at `true` for the common active-low relay modules, or set it to `false` if your module turns on with HIGH.
+4. Flash the board. It polls `GET /api/controls/device` once a second and drives the pins, and posts the wired probes to `POST /api/sensors/readings` every 30 seconds; dashboard toggles reach the relays within about a second.
+
+If Wi-Fi drops, the sketch does not block: the relays hold their last state, it retries the connection every 5 seconds, and polling plus reading posts resume as soon as the link is back.
+
+The device key has one source, `DEVICE_API_KEY` in `backend/.env`; copy it into the untracked `device_secrets.h` so it never enters git. Rotating the key means updating `backend/.env`, the header, and restarting the backend.
+
+### Sensor probes
+Edit `PROBES` in the sketch to match your hardware. Only the probes listed there are read and posted, so use `PROBE_OFF` for anything that is not wired:
+
+```cpp
+ProbeConfig PROBES[] = {
+  { "temperature",     PROBE_DS18B20, 4,  -1 },  // DS18B20 data pin
+  { "ph_level",        PROBE_ANALOG,  34, -1 },  // analog pH module output
+  { "ammonia_level",   PROBE_ANALOG,  35, -1 },  // analog ammonia module output
+  { "feed_weight",     PROBE_HX711,   32, 33 },  // HX711 data pin, clock pin
+};
+```
+
+- `PROBE_ANALOG` posts the average raw ADC count (0–4095 at 11 dB attenuation). Use ADC1 pins (32–39); ADC2 pins cannot be read while Wi-Fi is on.
+- `PROBE_DS18B20` posts °C. Set `USE_DS18B20` to `1` and install the **OneWire** and **DallasTemperature** libraries first.
+- `PROBE_HX711` posts raw load-cell counts. Set `USE_HX711` to `1` and install the **HX711** library first.
+- Probes whose library flag is `0` are skipped at boot with a serial message, so the sketch still compiles and runs without those libraries.
+- `READING_INTERVAL_MS` (default 30 s) controls how often readings are posted. Values are raw; the backend applies the calibration saved on the Sensor Calibration page.
+
+## Sensor calibration
+Calibration constants are stored in the database and applied by the backend, so a probe can be recalibrated from the dashboard without reflashing the ESP32.
+
+1. In `backend`, run `npm run migrate:schema` once to create or update the database schema. It applies `database/schema.sql`, the single source of truth, and is safe to re-run.
+2. Open **Sensor Calibration** in the dashboard. For each probe, enter two raw values reported by the device and the true value measured with a reference (pH 4.00/7.00 buffers, a reference thermometer, an empty hopper and a known mass). **Calculate scale & offset** fills the fields; **Save calibration** stores them.
+3. Have the board post raw readings to `POST /api/sensors/readings` with the `x-device-key` header. The server converts each value with `calibrated = raw × scale + offset` before storing it in `sensor_readings`.
+
+```bash
+curl -X POST http://localhost:5000/api/sensors/readings \
+  -H "Content-Type: application/json" \
+  -H "x-device-key: $DEVICE_API_KEY" \
+  -d '{"temperature":27.4,"ph_level":7.6,"ammonia_level":0.58,"feed_weight":1.2}'
+```
+
+The example uses the default identity calibration, so the posted numbers are already engineering values. Send only the probes the board has: omitted sensors are stored as `NULL`, and a payload with none of the four keys is rejected with a 400. A reading that calibrates outside the range of its stored column is also rejected with a 400. Recalibration applies to new readings only; existing rows keep the values they were stored with.
 
 ## Device camera
 Set `CAMERA_STREAM_URL` in `backend/.env` to the MJPEG address of the camera and save the file. The API restarts automatically when `.env` changes.
@@ -106,6 +152,9 @@ All endpoints are prefixed with `/api`.
 - `GET /auth/me`
 - `GET /sensors/latest`
 - `GET /sensors/readings?limit=30`
+- `POST /sensors/readings` (Arduino/ESP32, requires the `x-device-key` header; raw values are calibrated by the server)
+- `GET /sensors/calibrations` (authenticated)
+- `PUT /sensors/calibrations/:sensor` (authenticated)
 - `GET /alerts`
 - `POST /alerts` (authenticated)
 - `PATCH /alerts/:id/resolve` (authenticated)
