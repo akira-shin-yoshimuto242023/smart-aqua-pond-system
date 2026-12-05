@@ -6,12 +6,28 @@ const router = express.Router();
 const allowedStatuses = ["Alive", "Dead", "Sold"];
 
 router.get("/", asyncHandler(async (req, res) => {
-  const [rows] = await pool.query("SELECT * FROM fish_inventory ORDER BY date_added DESC, id DESC");
+  const [rows] = await pool.query(
+    `SELECT f.id, f.species,
+            COALESCE(NULLIF(f.category, ''), f.species) AS category,
+            f.status, f.date_added, f.date_deceased,
+            CASE WHEN f.status = 'Dead' THEN (
+              SELECT a.probable_cause
+              FROM ai_alerts a
+              WHERE a.species = f.species
+                AND a.probable_cause IS NOT NULL
+                AND a.probable_cause <> ''
+              ORDER BY a.timestamp DESC, a.id DESC
+              LIMIT 1
+            ) ELSE NULL END AS cause_of_death,
+            f.estimated_weight_grams
+     FROM fish_inventory f
+     ORDER BY COALESCE(NULLIF(f.category, ''), f.species) ASC, f.date_added DESC, f.id DESC`
+  );
   res.json({ success: true, fish: rows });
 }));
 
 router.post("/", requireAuth, asyncHandler(async (req, res) => {
-  const { species, estimated_weight_grams = null, status = "Alive", cause_of_death = null } = req.body || {};
+  const { species, estimated_weight_grams = null, status = "Alive" } = req.body || {};
   const speciesName = String(species || "").trim();
   if (!speciesName || speciesName.length > 50) {
     return res.status(400).json({ success: false, message: "A species name (maximum 50 characters) is required." });
@@ -23,14 +39,16 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
   if (weight !== null && (!Number.isInteger(weight) || weight < 0)) {
     return res.status(400).json({ success: false, message: "Weight must be a non-negative whole number of grams." });
   }
-  const cause = String(cause_of_death || "").trim().slice(0, 255);
-  if (status === "Dead" && !cause) {
-    return res.status(400).json({ success: false, message: "A cause of death is required for a dead fish." });
-  }
   const [result] = await pool.execute(
-    `INSERT INTO fish_inventory (species, estimated_weight_grams, status, cause_of_death, date_deceased)
-     VALUES (?, ?, ?, ?, CASE WHEN ? = 'Dead' THEN NOW() ELSE NULL END)`,
-    [speciesName, weight, status, status === "Dead" ? cause : null, status]
+    `INSERT INTO fish_inventory (species, category, estimated_weight_grams, status, cause_of_death, date_deceased)
+     VALUES (?, ?, ?, ?,
+       CASE WHEN ? = 'Dead' THEN (
+         SELECT probable_cause FROM ai_alerts
+         WHERE species = ? AND probable_cause IS NOT NULL AND probable_cause <> ''
+         ORDER BY timestamp DESC, id DESC LIMIT 1
+       ) ELSE NULL END,
+       CASE WHEN ? = 'Dead' THEN NOW() ELSE NULL END)`,
+    [speciesName, speciesName, weight, status, status, speciesName, status]
   );
   const [rows] = await pool.execute("SELECT * FROM fish_inventory WHERE id = ?", [result.insertId]);
   res.status(201).json({ success: true, fish: rows[0] });
@@ -38,7 +56,7 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
 
 router.patch("/:id", requireAuth, asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const { status, cause_of_death = null, estimated_weight_grams } = req.body || {};
+  const { status, estimated_weight_grams } = req.body || {};
   if (!Number.isInteger(id) || id < 1) return res.status(400).json({ success: false, message: "Invalid fish record ID." });
   if (!allowedStatuses.includes(status)) return res.status(400).json({ success: false, message: "Invalid fish status." });
 
@@ -49,10 +67,16 @@ router.patch("/:id", requireAuth, asyncHandler(async (req, res) => {
 
   const [result] = await pool.execute(
     `UPDATE fish_inventory
-     SET status = ?, cause_of_death = ?, estimated_weight_grams = ?,
+     SET status = ?, estimated_weight_grams = ?,
+         cause_of_death = CASE WHEN ? = 'Dead' THEN (
+           SELECT probable_cause FROM ai_alerts
+           WHERE species = fish_inventory.species
+             AND probable_cause IS NOT NULL AND probable_cause <> ''
+           ORDER BY timestamp DESC, id DESC LIMIT 1
+         ) ELSE NULL END,
          date_deceased = CASE WHEN ? = 'Dead' THEN COALESCE(date_deceased, NOW()) ELSE NULL END
      WHERE id = ?`,
-    [status, cause_of_death ? String(cause_of_death).slice(0, 255) : null, weight, status, id]
+    [status, weight, status, status, id]
   );
   if (!result.affectedRows) return res.status(404).json({ success: false, message: "Fish record not found." });
   res.json({ success: true, message: "Fish record updated." });

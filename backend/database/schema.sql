@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS ai_alerts (
 CREATE TABLE IF NOT EXISTS fish_inventory (
     id INT AUTO_INCREMENT PRIMARY KEY,
     species VARCHAR(50) NOT NULL,
+    category VARCHAR(50) NULL,
     status ENUM('Alive', 'Dead', 'Sold') DEFAULT 'Alive',
     date_added DATETIME DEFAULT CURRENT_TIMESTAMP,
     date_deceased DATETIME,
@@ -50,6 +51,19 @@ CREATE TABLE IF NOT EXISTS feed_schedule (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS device_controls (
+    device_key VARCHAR(30) PRIMARY KEY,
+    label VARCHAR(50) NOT NULL,
+    is_on BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+INSERT IGNORE INTO device_controls (device_key, label, is_on) VALUES
+    ('inlet_pump', 'Inlet pump', FALSE),
+    ('outlet_pump', 'Outlet pump', FALSE),
+    ('fans', 'Fans', FALSE),
+    ('peristaltic_actuator', 'Peristaltic actuator', FALSE);
 
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,

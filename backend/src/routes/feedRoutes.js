@@ -64,7 +64,7 @@ router.post("/release", requireAuth, asyncHandler(async (req, res) => {
 
   const result = await consumeFeed(grams / 1000);
   if (!result.success) {
-    return res.status(409).json({ success: false, message: "Insufficient feed stock. Add stock or enter a smaller amount." });
+    return res.status(409).json({ success: false, message: "Insufficient recorded feed stock. Check the Arduino feeder weight or enter a smaller amount." });
   }
 
   res.status(201).json({ success: true, message: `Manual feed release recorded: ${grams} g.` });
@@ -112,7 +112,7 @@ router.post("/consume", requireAuth, asyncHandler(async (req, res) => {
 
   const result = await consumeFeed(amount);
   if (!result.success) {
-    return res.status(409).json({ success: false, message: "Insufficient feed stock. Add stock or enter a smaller amount." });
+    return res.status(409).json({ success: false, message: "Insufficient recorded feed stock. Check the Arduino feeder weight or enter a smaller amount." });
   }
 
   res.json({ success: true, message: "Feed consumption recorded." });

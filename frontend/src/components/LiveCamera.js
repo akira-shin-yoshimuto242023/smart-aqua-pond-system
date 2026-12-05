@@ -5,7 +5,7 @@ import Icon from "./Icon";
 import IconNote from "./IconNote";
 import { apiRequest } from "../services/api";
 
-export default function LiveCamera({ autoStart = false, title = "Live Footage" }) {
+export default function LiveCamera({ title = "Live Footage" }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [camera, setCamera] = useState(null);
@@ -64,7 +64,7 @@ export default function LiveCamera({ autoStart = false, title = "Live Footage" }
       .then((data) => {
         if (cancelled) return;
         setCamera(data.camera);
-        if (data.camera?.mode === "usb" && autoStart) startCamera();
+        if (data.camera?.mode === "usb") startCamera();
       })
       .catch((err) => {
         if (!cancelled) setMessage(err.message);
@@ -77,9 +77,16 @@ export default function LiveCamera({ autoStart = false, title = "Live Footage" }
         streamRef.current = null;
       }
     };
-  }, [autoStart, startCamera]);
+  }, [startCamera]);
 
   const usingStream = camera?.mode === "stream" && camera.streamUrl;
+
+  // MJPEG devices drop connections often; retry without asking the operator to click.
+  useEffect(() => {
+    if (!usingStream || !streamFailed) return undefined;
+    const retry = window.setTimeout(() => setStreamAttempt((value) => value + 1), 8000);
+    return () => window.clearTimeout(retry);
+  }, [usingStream, streamFailed, streamAttempt]);
 
   return (
     <section className="h-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
@@ -94,7 +101,7 @@ export default function LiveCamera({ autoStart = false, title = "Live Footage" }
           </div>
         </div>
 
-        {usingStream ? (
+        {usingStream && (
           <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${streamFailed ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`}>
               {streamFailed ? "Stream unavailable" : "Stream configured"}
@@ -110,15 +117,6 @@ export default function LiveCamera({ autoStart = false, title = "Live Footage" }
               <Icon name="refresh" size={14} /> Reload
             </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={active ? stopCamera : startCamera}
-            disabled={starting}
-            className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto ${active ? "bg-red-600 hover:bg-red-700" : "bg-teal-700 hover:bg-teal-800"}`}
-          >
-            {starting ? "Starting..." : active ? "Stop camera" : "Start camera"}
-          </button>
         )}
       </div>
 
@@ -142,7 +140,7 @@ export default function LiveCamera({ autoStart = false, title = "Live Footage" }
           </div>
           <IconNote type={streamFailed ? "warning" : "info"} className="mt-3 text-xs">
             {streamFailed
-              ? "Stream error. Use Reload after checking the camera connection."
+              ? "Stream error. Retrying automatically; use Reload after checking the camera connection."
               : "Streaming from the camera device address configured on the server."}
           </IconNote>
         </>
@@ -160,9 +158,13 @@ export default function LiveCamera({ autoStart = false, title = "Live Footage" }
             {!active && (
               <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-slate-300">
                 <Icon name="camera" size={48} className="text-teal-300" strokeWidth={1.5} />
-                <p className="mt-3 text-sm font-semibold text-white">Pond camera is off</p>
+                <p className="mt-3 text-sm font-semibold text-white">
+                  {message ? "Camera unavailable" : starting ? "Starting pond camera" : "Waiting for camera access"}
+                </p>
                 <p className="mt-1 max-w-sm text-xs text-slate-400">
-                  {starting ? "Requesting camera access..." : "Start the camera or allow access when your browser asks."}
+                  {message
+                    ? "Use Try again below to request access again."
+                    : "Approve the browser prompt and the pond camera starts on its own."}
                 </p>
               </div>
             )}
@@ -172,7 +174,17 @@ export default function LiveCamera({ autoStart = false, title = "Live Footage" }
             <IconNote type={message ? "warning" : "info"} className="flex-1 text-xs">
               {active
                 ? "Showing the USB webcam connected to this computer."
-                : message || "The dashboard requests camera access automatically. You can stop it at any time."}
+                : message || "The pond camera starts automatically when this page opens."}
+              {message && !active && (
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  disabled={starting}
+                  className="ml-2 inline-flex min-h-8 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-60"
+                >
+                  <Icon name="refresh" size={12} /> Try again
+                </button>
+              )}
             </IconNote>
             <span className={`self-start rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${active ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
               {active ? "Live" : "Offline"}

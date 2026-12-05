@@ -25,7 +25,7 @@ function AlertCard({ alert, onResolve, resolving }) {
   const [imageError, setImageError] = useState(false);
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+    <article className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4">
       <div className="flex flex-col gap-4 sm:flex-row">
         {/* Alert image or placeholder */}
         <div className="flex h-36 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#101820] sm:w-40">
@@ -48,18 +48,18 @@ function AlertCard({ alert, onResolve, resolving }) {
         {/* Alert information */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h3 className="font-bold text-slate-900">
+            <div className="min-w-0 flex-1">
+              <h3 className="break-words font-bold text-slate-900 [overflow-wrap:anywhere]">
                 {alert.alert_type}
               </h3>
 
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 break-words text-sm text-slate-500 [overflow-wrap:anywhere]">
                 {alert.species}
               </p>
             </div>
 
             <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
                 alert.is_resolved
                   ? "bg-emerald-100 text-emerald-800"
                   : "bg-amber-100 text-amber-800"
@@ -69,12 +69,12 @@ function AlertCard({ alert, onResolve, resolving }) {
             </span>
           </div>
 
-          <p className="mt-3 text-sm leading-relaxed text-slate-600">
+          <p className="mt-3 break-words text-sm leading-relaxed text-slate-600 [overflow-wrap:anywhere]">
             {alert.probable_cause ||
               "No suggested context recorded."}
           </p>
 
-          <p className="mt-3 text-xs text-slate-400">
+          <p className="mt-3 break-words text-xs text-slate-400 [overflow-wrap:anywhere]">
             {formatDate(alert.timestamp)}
           </p>
 

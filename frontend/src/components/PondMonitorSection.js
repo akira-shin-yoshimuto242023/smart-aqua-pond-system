@@ -133,7 +133,7 @@ function FishRecommendationsPanel({ guidance, loading }) {
         }
       />
 
-      <div className="mb-4 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+      <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
         <span className="font-semibold text-slate-800">Water temperature</span>
         <span className="ml-auto font-bold text-teal-800">
           {guidance?.temperatureC === null || guidance?.temperatureC === undefined
@@ -158,15 +158,15 @@ function FishRecommendationsPanel({ guidance, loading }) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">{fish.species}</h4>
-                      <p className="mt-0.5 text-xs text-slate-500">{fish.habitat} · {fish.preferredTemperature}</p>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="break-words text-sm font-bold text-slate-900 [overflow-wrap:anywhere]">{fish.species}</h4>
+                      <p className="mt-0.5 break-words text-xs text-slate-500 [overflow-wrap:anywhere]">{fish.habitat} · {fish.preferredTemperature}</p>
                     </div>
-                    <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${matchStyles[fish.match] || matchStyles["Temperature needed"]}`}>
+                    <span className={`max-w-full break-words rounded-full px-2 py-1 text-[10px] font-semibold ${matchStyles[fish.match] || matchStyles["Temperature needed"]}`}>
                       {fish.match}
                     </span>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600">{fish.note}</p>
+                  <p className="mt-2 break-words text-xs leading-relaxed text-slate-600 [overflow-wrap:anywhere]">{fish.note}</p>
                 </div>
               </div>
             </article>
@@ -196,7 +196,7 @@ function FishHealthPanel({ analysis, loading, analyzing, species, setSpecies, se
       />
 
       <details className="group rounded-lg border border-slate-200 bg-slate-50">
-        <summary className="cursor-pointer list-none px-3.5 py-3 text-sm font-semibold text-teal-800">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center px-3.5 py-3 text-sm font-semibold text-teal-800">
           Check symptoms and analyze →
         </summary>
         <div className="border-t border-slate-200 p-3.5">
@@ -207,19 +207,19 @@ function FishHealthPanel({ analysis, loading, analyzing, species, setSpecies, se
             onChange={(event) => setSpecies(event.target.value)}
             maxLength={80}
             placeholder="e.g. Tilapia"
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
           />
 
           <fieldset className="mt-3">
             <legend className="text-xs font-semibold text-slate-700">Observed symptoms</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {SYMPTOMS.map(([value, label]) => (
-                <label key={value} className="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
+                <label key={value} className="flex min-h-11 items-center gap-2 rounded-md px-1 text-xs leading-relaxed text-slate-600">
                   <input
                     type="checkbox"
                     checked={selectedSymptoms.includes(value)}
                     onChange={() => toggleSymptom(value)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-teal-700"
+                    className="h-4 w-4 shrink-0 accent-teal-700"
                   />
                   {label}
                 </label>
@@ -231,7 +231,7 @@ function FishHealthPanel({ analysis, loading, analyzing, species, setSpecies, se
             type="button"
             onClick={onAnalyze}
             disabled={analyzing}
-            className="mt-4 w-full rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+            className="mt-4 flex min-h-11 w-full items-center justify-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
           >
             {analyzing ? "Analyzing..." : "Analyze fish health"}
           </button>
@@ -242,7 +242,7 @@ function FishHealthPanel({ analysis, loading, analyzing, species, setSpecies, se
         <div className="mt-4 h-48 animate-pulse rounded-lg bg-slate-100" aria-label="Loading fish health screening" />
       ) : analysis ? (
         <div className="mt-4 space-y-4">
-          <p className="text-sm leading-relaxed text-slate-700">{analysis.summary}</p>
+          <p className="break-words text-sm leading-relaxed text-slate-700 [overflow-wrap:anywhere]">{analysis.summary}</p>
 
           {analysis.waterRisks.length > 0 && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
@@ -266,14 +266,14 @@ function FishHealthPanel({ analysis, loading, analyzing, species, setSpecies, se
                 {analysis.conditions.map((condition) => (
                   <article key={condition.name} className="rounded-lg border border-slate-200 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h5 className="text-sm font-bold text-slate-900">{condition.name}</h5>
-                      <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800">
+                      <h5 className="min-w-0 break-words text-sm font-bold text-slate-900 [overflow-wrap:anywhere]">{condition.name}</h5>
+                      <span className="max-w-full break-words rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800">
                         {condition.likelihood}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{condition.advice}</p>
+                    <p className="mt-1 break-words text-xs leading-relaxed text-slate-600 [overflow-wrap:anywhere]">{condition.advice}</p>
                     {condition.signals.length > 0 && (
-                      <p className="mt-2 text-[11px] text-slate-500">Signals: {condition.signals.join(", ")}</p>
+                      <p className="mt-2 break-words text-[11px] text-slate-500 [overflow-wrap:anywhere]">Signals: {condition.signals.join(", ")}</p>
                     )}
                   </article>
                 ))}
@@ -282,7 +282,7 @@ function FishHealthPanel({ analysis, loading, analyzing, species, setSpecies, se
           )}
 
           <details>
-            <summary className="cursor-pointer text-xs font-semibold text-teal-700">Recommended next steps</summary>
+            <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-semibold text-teal-700">Recommended next steps</summary>
             <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600">
               {analysis.actions.map((action) => <li key={action}>{action}</li>)}
             </ol>
@@ -403,7 +403,7 @@ export default function PondMonitorSection() {
       {error && <Notice type="error">{error}</Notice>}
 
       <div className="mt-4 grid items-stretch gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)]">
-        <LiveCamera autoStart />
+        <LiveCamera />
         <AIAlertsPanel alerts={alerts} loading={loading} />
         <FishCarePanels />
       </div>

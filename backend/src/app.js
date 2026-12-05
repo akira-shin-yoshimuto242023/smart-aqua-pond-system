@@ -11,6 +11,7 @@ const recordRoutes = require("./routes/recordRoutes");
 const operatorRoutes = require("./routes/operatorRoutes");
 const cameraRoutes = require("./routes/cameraRoutes");
 const insightRoutes = require("./routes/insightRoutes");
+const controlRoutes = require("./routes/controlRoutes");
 
 const app = express();
 
@@ -41,6 +42,7 @@ app.use("/api/records", recordRoutes);
 app.use("/api/operators", operatorRoutes);
 app.use("/api/camera", cameraRoutes);
 app.use("/api/insights", insightRoutes);
+app.use("/api/controls", controlRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "API endpoint not found." });
