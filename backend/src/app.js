@@ -15,7 +15,7 @@ const insightRoutes = require("./routes/insightRoutes");
 const app = express();
 
 app.use(cors({
-  origin: process.env.FRONTEND_URL || "http://localhost:3000"
+  origin: process.env.FRONTEND_URL || "http://localhost:5000/api"
 }));
 app.use(express.json({ limit: "1mb" }));
 
