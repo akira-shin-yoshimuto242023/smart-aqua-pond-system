@@ -87,3 +87,28 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Create the admin password hash using: npm run set-admin
 -- Do not insert a plaintext password or a placeholder hash.
+
+
+-- 1. The Raw Table (holds every second, but gets deleted daily)
+-- We will reuse your `sensor_readings` table, but add a cleanup script later.
+
+-- 2. The Minute Table (Averages every 60 seconds)
+CREATE TABLE IF NOT EXISTS sensor_readings_minute (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+    avg_temperature DECIMAL(4,1),
+    avg_ph_level DECIMAL(3,1),
+    avg_ammonia_level DECIMAL(4,2),
+    avg_feed_weight DECIMAL(5,2)
+);
+
+-- 3. The Daily Table (Averages every 24 hours)
+CREATE TABLE IF NOT EXISTS sensor_readings_daily (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    date DATE UNIQUE,
+    avg_temperature DECIMAL(4,1),
+    max_temperature DECIMAL(4,1),
+    min_temperature DECIMAL(4,1),
+    avg_ph_level DECIMAL(3,1),
+    avg_ammonia_level DECIMAL(4,2)
+);

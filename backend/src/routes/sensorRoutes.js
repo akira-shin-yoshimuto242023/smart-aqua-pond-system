@@ -1,4 +1,5 @@
 const express = require("express");
+const pool = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
 const { requireDeviceKey } = require("../middleware/deviceAuth");
 const asyncHandler = require("../utils/asyncHandler");
@@ -15,33 +16,40 @@ router.post("/readings", requireDeviceKey, asyncHandler(sensorController.ingestR
 
 
 
-// --- ESP32 INGESTION ENDPOINT ---
-// Receives JSON from ESP32 and inserts into the database.
-// The ESP32 will send voltages for pH and Ammonia, which we store temporarily in the ph_level/ammonia_level columns.
-router.post("/ingest", asyncHandler(async (req, res) => {
-  const { temperature, ph_voltage, ammonia_voltage, float_status } = req.body;
+router.post("/wifi-ingest", asyncHandler(async (req, res) => {
+  const { 
+    temperature, 
+    water_level, 
+    ph_level, 
+    ammonia_level, 
+    tds_ppm, 
+    turbidity_voltage, 
+    feed_weight, 
+    status 
+  } = req.body;
 
-  if (temperature === undefined || ph_voltage === undefined || ammonia_voltage === undefined || !float_status) {
-    return res.status(400).json({ success: false, message: "Missing sensor data fields." });
+  if (temperature === undefined) {
+    return res.status(400).json({ success: false, message: "Missing sensor data." });
   }
 
-  // Determine status based on simple rules (you can change these)
-  let status = "NORMAL";
-  if (float_status === "FULL") status = "REVIEW";
-  if (temperature > 35 || temperature < 20) status = "ALERT";
-
+  // ⚠️ This is the critical fix. We are now saving all 8 columns.
   const [result] = await pool.execute(
     `INSERT INTO sensor_readings 
-      (temperature, ph_level, ammonia_level, feed_weight, status) 
-     VALUES (?, ?, ?, ?, ?)`,
-    [temperature, ph_voltage, ammonia_voltage, 0.0, status]
+      (temperature, water_level, ph_level, ammonia_level, tds_ppm, turbidity_voltage, feed_weight, status) 
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      temperature, 
+      water_level || 0, 
+      ph_level || 0, 
+      ammonia_level || 0, 
+      tds_ppm || 0, 
+      turbidity_voltage || 0, 
+      feed_weight || 0, 
+      status || 'NORMAL'
+    ]
   );
 
-  res.status(201).json({ 
-    success: true, 
-    id: result.insertId, 
-    message: "Sensor data ingested successfully." 
-  });
+  res.status(201).json({ success: true, id: result.insertId });
 }));
 
 module.exports = router;
