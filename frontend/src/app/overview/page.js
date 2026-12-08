@@ -10,6 +10,7 @@ import Notice from "../../components/Notice";
 import Icon from "../../components/Icon";
 import IconNote from "../../components/IconNote";
 import PondMonitorSection from "../../components/PondMonitorSection";
+import DeviceControls from "../../components/DeviceControls";
 
 import { apiRequest } from "../../services/api";
 
@@ -145,7 +146,7 @@ export default function OverviewPage() {
 
           <Link
             href="/records"
-            className="text-sm font-semibold text-teal-700 hover:text-teal-900"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:text-teal-900"
           >
             View sensor history →
           </Link>
@@ -157,7 +158,7 @@ export default function OverviewPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-1 items-stretch gap-3 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
               <MetricCard
                 label="Temperature"
                 value={formatValue(reading?.temperature)}
@@ -196,6 +197,8 @@ export default function OverviewPage() {
             </div>
           </>
         )}
+
+        <DeviceControls />
       </section>
 
       <PondMonitorSection />

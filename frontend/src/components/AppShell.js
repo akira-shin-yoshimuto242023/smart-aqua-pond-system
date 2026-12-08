@@ -12,6 +12,7 @@ const links = [
   ["/response-feeding", "Response & Feeding", "feed"],
   ["/fish-inventory", "Fish Inventory", "fish"],
   ["/records", "Record History", "records"],
+  ["/sensors", "Sensor Calibration", "temperature"],
   ["/operator", "Operator", "user"],
 ];
 
@@ -118,7 +119,7 @@ export default function AppShell({ children }) {
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Close menu"
-              className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10"
+              className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10"
             >
               <Icon name="close" size={20} />
             </button>
@@ -133,8 +134,8 @@ export default function AppShell({ children }) {
 
       <main className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
-          <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6 lg:h-20 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:h-20 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
@@ -144,7 +145,7 @@ export default function AppShell({ children }) {
               >
                 <Icon name="menu" size={21} />
               </button>
-              <BrandLogo size={42} className="lg:hidden" priority />
+              <BrandLogo size={42} className="hidden sm:block lg:hidden" priority />
               <div className="min-w-0">
                 <p className="hidden text-[10px] font-bold uppercase tracking-[0.18em] text-teal-700 sm:block">
                   Smart Aqua Pond
@@ -155,7 +156,7 @@ export default function AppShell({ children }) {
 
             <Link
               href="/operator"
-              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 sm:px-3"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-0 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-teal-800 sm:min-w-0 sm:px-3"
             >
               <Icon name="user" size={18} />
               <span className="hidden sm:inline">Operator</span>

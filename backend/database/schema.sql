@@ -4,12 +4,25 @@ USE aquapond_db;
 CREATE TABLE IF NOT EXISTS sensor_readings (
     id INT AUTO_INCREMENT PRIMARY KEY,
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-    temperature DECIMAL(4,1) NOT NULL,
-    ph_level DECIMAL(3,1) NOT NULL,
-    ammonia_level DECIMAL(4,2) NOT NULL,
-    feed_weight DECIMAL(5,2) NOT NULL,
+    temperature DECIMAL(4,1) NULL,
+    ph_level DECIMAL(3,1) NULL,
+    ammonia_level DECIMAL(4,2) NULL,
+    feed_weight DECIMAL(5,2) NULL,
     status VARCHAR(20) DEFAULT 'NORMAL'
 );
+
+CREATE TABLE IF NOT EXISTS sensor_calibrations (
+    sensor_key VARCHAR(30) PRIMARY KEY,
+    scale DECIMAL(12,6) NOT NULL DEFAULT 1.000000,
+    offset DECIMAL(12,6) NOT NULL DEFAULT 0.000000,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+INSERT IGNORE INTO sensor_calibrations (sensor_key, scale, offset) VALUES
+    ('temperature', 1.000000, 0.000000),
+    ('ph_level', 1.000000, 0.000000),
+    ('ammonia_level', 1.000000, 0.000000),
+    ('feed_weight', 1.000000, 0.000000);
 
 CREATE TABLE IF NOT EXISTS ai_alerts (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -24,6 +37,7 @@ CREATE TABLE IF NOT EXISTS ai_alerts (
 CREATE TABLE IF NOT EXISTS fish_inventory (
     id INT AUTO_INCREMENT PRIMARY KEY,
     species VARCHAR(50) NOT NULL,
+    category VARCHAR(50) NULL,
     status ENUM('Alive', 'Dead', 'Sold') DEFAULT 'Alive',
     date_added DATETIME DEFAULT CURRENT_TIMESTAMP,
     date_deceased DATETIME,
@@ -50,6 +64,19 @@ CREATE TABLE IF NOT EXISTS feed_schedule (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS device_controls (
+    device_key VARCHAR(30) PRIMARY KEY,
+    label VARCHAR(50) NOT NULL,
+    is_on BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+INSERT IGNORE INTO device_controls (device_key, label, is_on) VALUES
+    ('inlet_pump', 'Inlet pump', FALSE),
+    ('outlet_pump', 'Outlet pump', FALSE),
+    ('fans', 'Fans', FALSE),
+    ('peristaltic_actuator', 'Peristaltic actuator', FALSE);
 
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,

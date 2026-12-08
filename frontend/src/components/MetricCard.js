@@ -18,7 +18,7 @@ export default function MetricCard({ label, value, unit, note, icon = "activity"
         {value ?? "—"} <span className="text-xs font-medium text-slate-500 sm:text-sm">{unit}</span>
       </p>
       {note && (
-        <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-slate-500 sm:mt-3 sm:text-xs">
+        <p className="mt-2 flex items-start gap-1.5 break-words text-[11px] leading-relaxed text-slate-500 sm:mt-3 sm:text-xs [overflow-wrap:anywhere]">
           <Icon name="info" size={13} className="mt-0.5 shrink-0 text-slate-400" />
           {note}
         </p>

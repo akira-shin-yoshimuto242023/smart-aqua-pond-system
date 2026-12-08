@@ -1,42 +1,17 @@
 const express = require("express");
-const pool = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
+const { requireDeviceKey } = require("../middleware/deviceAuth");
 const asyncHandler = require("../utils/asyncHandler");
+const sensorController = require("../controllers/sensorController");
+
 const router = express.Router();
 
-router.get("/latest", asyncHandler(async (req, res) => {
-  const [rows] = await pool.query("SELECT * FROM sensor_readings ORDER BY timestamp DESC, id DESC LIMIT 1");
-  res.json({ success: true, reading: rows[0] || null, simulated: false });
-}));
-
-router.get("/readings", asyncHandler(async (req, res) => {
-  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 30, 1), 200);
-  const [rows] = await pool.query(
-    "SELECT * FROM sensor_readings ORDER BY timestamp DESC, id DESC LIMIT ?", [limit]
-  );
-  res.json({ success: true, readings: rows });
-}));
-
-// This endpoint creates clearly identified demo data; it does not read hardware.
-router.post("/demo-reading", requireAuth, asyncHandler(async (req, res) => {
-  const demo = {
-    temperature: 29.1,
-    ph_level: 7.8,
-    ammonia_level: 0.60,
-    feed_weight: 1.40,
-    status: "REVIEW"
-  };
-
-  const [result] = await pool.execute(
-    `INSERT INTO sensor_readings
-      (temperature, ph_level, ammonia_level, feed_weight, status)
-     VALUES (?, ?, ?, ?, ?)`,
-    [demo.temperature, demo.ph_level, demo.ammonia_level, demo.feed_weight, demo.status]
-  );
-
-  const [rows] = await pool.execute("SELECT * FROM sensor_readings WHERE id = ?", [result.insertId]);
-  res.status(201).json({ success: true, simulated: true, reading: rows[0] });
-}));
+router.get("/latest", asyncHandler(sensorController.latest));
+router.get("/readings", asyncHandler(sensorController.listReadings));
+router.post("/demo-reading", requireAuth, asyncHandler(sensorController.createDemoReading));
+router.get("/calibrations", requireAuth, asyncHandler(sensorController.listCalibrations));
+router.put("/calibrations/:sensor", requireAuth, asyncHandler(sensorController.saveCalibration));
+router.post("/readings", requireDeviceKey, asyncHandler(sensorController.ingestReadings));
 
 
 

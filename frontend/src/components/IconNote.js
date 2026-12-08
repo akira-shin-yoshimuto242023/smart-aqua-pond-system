@@ -13,7 +13,7 @@ export default function IconNote({ children, type = "info", className = "" }) {
   return (
     <div role="note" className={`flex items-start gap-3 rounded-xl border p-3.5 text-sm leading-relaxed ${tone.container} ${className}`}>
       <Icon name={tone.name} size={18} className={`mt-0.5 ${tone.icon}`} />
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{children}</div>
     </div>
   );
 }

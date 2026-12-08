@@ -8,3 +8,4 @@ out/
 *.log
 .DS_Store
 Thumbs.db
+arduino/smart-aqua-relay/device_secrets.h

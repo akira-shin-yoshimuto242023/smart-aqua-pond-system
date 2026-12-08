@@ -55,7 +55,7 @@ export default function LoginPage() {
 
       <section className="relative z-10 flex min-h-[100dvh] items-center justify-center px-4 py-6 sm:px-6 sm:py-10">
         <div className="w-full max-w-md">
-          <div className="rounded-3xl border border-white/40 bg-white/85 p-5 shadow-2xl shadow-black/25 backdrop-blur-xl sm:p-8">
+          <div className="rounded-3xl border border-white/40 bg-white/85 p-4 shadow-2xl shadow-black/25 backdrop-blur-xl sm:p-8">
             <div className="flex flex-col items-center text-center">
               <BrandLogo size={88} priority className="ring-4 ring-white/90" />
               <p className="mt-4 text-xl font-extrabold tracking-[0.12em] text-[#083f3b]">SMART AQUA</p>
@@ -67,7 +67,7 @@ export default function LoginPage() {
                 <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
                 Intelligent pond care
               </span>
-              <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-950">Operator sign in</h1>
+              <h1 className="mt-4 break-words text-2xl font-bold tracking-tight text-slate-950 min-[380px]:text-3xl">Operator sign in</h1>
               <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-600">
                 Sign in to monitor your pond and keep your fish healthy.
               </p>
@@ -75,7 +75,7 @@ export default function LoginPage() {
 
             <form onSubmit={submit} className="mt-7">
               {error && (
-                <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                <p role="alert" className="mb-5 break-words rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 [overflow-wrap:anywhere]">
                   {error}
                 </p>
               )}
@@ -117,7 +117,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-teal-700 transition hover:bg-teal-50"
+                  className="absolute right-1.5 top-1/2 flex h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg px-2 text-xs font-semibold text-teal-700 transition hover:bg-teal-50"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
