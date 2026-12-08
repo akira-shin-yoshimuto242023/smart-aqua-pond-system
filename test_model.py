@@ -17,7 +17,7 @@ except ModuleNotFoundError as exc:
         "The 'opencv-python' package is required. Install it with "
         "'python -m pip install opencv-python' in the Python environment "
         "used to run this script."
-    ) from exciu
+    ) from exc
 
 model = YOLO('best.pt')
 cap = cv2.VideoCapture(0)  # 0 = laptop webcam
