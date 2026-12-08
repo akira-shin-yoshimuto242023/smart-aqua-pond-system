@@ -1,4 +1,5 @@
 const express = require("express");
+const path = require("path");
 const cors = require("cors");
 const pool = require("./config/database");
 
@@ -16,7 +17,7 @@ const controlRoutes = require("./routes/controlRoutes");
 const app = express();
 
 app.use(cors({
-  origin: process.env.FRONTEND_URL || "http://localhost:5000/api"
+  origin: process.env.FRONTEND_URL || "http://localhost:3000"
 }));
 app.use(express.json({ limit: "1mb" }));
 
@@ -43,6 +44,9 @@ app.use("/api/operators", operatorRoutes);
 app.use("/api/camera", cameraRoutes);
 app.use("/api/insights", insightRoutes);
 app.use("/api/controls", controlRoutes);
+
+// Frames saved by ai-worker, shown as evidence on the AI Analysis cards.
+app.use("/ai-snapshots", express.static(path.join(__dirname, "..", "uploads", "ai-snapshots")));
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "API endpoint not found." });

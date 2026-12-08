@@ -1,12 +1,28 @@
+import os
+import sys
 import mysql.connector
 import time
 from datetime import datetime
+from dotenv import load_dotenv
+
+# A cp1252 console cannot encode the emoji in the log lines below; without this the script dies.
+sys.stdout.reconfigure(errors="replace")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(HERE, "..", ".env"))
+
+MISSING = [name for name in ("DB_USER", "DB_PASSWORD", "DB_NAME") if not os.environ.get(name)]
+if MISSING:
+    raise SystemExit(
+        f"Set {', '.join(MISSING)} in backend/.env (copy backend/.env.example and fill it in)."
+    )
 
 db = mysql.connector.connect(
-    host="localhost",
-    user="root",
-    password="12BATman", # CHANGE THIS
-    database="aquapond_db"
+    host=os.environ.get("DB_HOST", "localhost"),
+    port=int(os.environ.get("DB_PORT", "3306")),
+    user=os.environ["DB_USER"],
+    password=os.environ["DB_PASSWORD"],
+    database=os.environ["DB_NAME"],
 )
 cursor = db.cursor()
 

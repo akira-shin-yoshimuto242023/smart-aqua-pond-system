@@ -8,7 +8,10 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
     ph_level DECIMAL(3,1) NULL,
     ammonia_level DECIMAL(4,2) NULL,
     feed_weight DECIMAL(5,2) NULL,
-    status VARCHAR(20) DEFAULT 'NORMAL'
+    status VARCHAR(20) DEFAULT 'NORMAL',
+    water_level INT NULL,
+    tds_ppm DECIMAL(8,2) NULL,
+    turbidity_voltage DECIMAL(4,2) NULL
 );
 
 CREATE TABLE IF NOT EXISTS sensor_calibrations (
@@ -99,7 +102,10 @@ CREATE TABLE IF NOT EXISTS sensor_readings_minute (
     avg_temperature DECIMAL(4,1),
     avg_ph_level DECIMAL(3,1),
     avg_ammonia_level DECIMAL(4,2),
-    avg_feed_weight DECIMAL(5,2)
+    avg_feed_weight DECIMAL(5,2),
+    avg_tds_ppm DECIMAL(8,2),
+    avg_turbidity_voltage DECIMAL(4,2),
+    avg_water_level INT
 );
 
 -- 3. The Daily Table (Averages every 24 hours)
@@ -112,3 +118,12 @@ CREATE TABLE IF NOT EXISTS sensor_readings_daily (
     avg_ph_level DECIMAL(3,1),
     avg_ammonia_level DECIMAL(4,2)
 );
+
+-- Databases built before these columns existed need this once, because
+-- CREATE TABLE IF NOT EXISTS never changes an existing table:
+-- ALTER TABLE sensor_readings ADD COLUMN water_level INT NULL,
+--   ADD COLUMN tds_ppm DECIMAL(8,2) NULL, ADD COLUMN turbidity_voltage DECIMAL(4,2) NULL;
+ALTER TABLE sensor_readings 
+ADD COLUMN water_level INT NULL,
+ADD COLUMN tds_ppm DECIMAL(8,2) NULL,
+ADD COLUMN turbidity_voltage DECIMAL(4,2) NULL;

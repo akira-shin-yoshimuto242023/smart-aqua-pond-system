@@ -9,7 +9,7 @@ import Icon from "../../components/Icon";
 import IconNote from "../../components/IconNote";
 import LiveCamera from "../../components/LiveCamera";
 import { FishCarePanels } from "../../components/PondMonitorSection";
-import { apiRequest } from "../../services/api";
+import { apiRequest, API_ORIGIN } from "../../services/api";
 
 function formatDate(value) {
   if (!value) return "—";
@@ -31,7 +31,7 @@ function AlertCard({ alert, onResolve, resolving }) {
         <div className="flex h-36 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#101820] sm:w-40">
           {alert.image_path && !imageError ? (
             <img
-              src={alert.image_path}
+              src={`${API_ORIGIN}${alert.image_path}`}
               alt={`Image associated with ${alert.alert_type}`}
               onError={() => setImageError(true)}
               className="h-full w-full object-cover"
@@ -40,7 +40,7 @@ function AlertCard({ alert, onResolve, resolving }) {
             <div className="text-center text-slate-400">
               <Icon name="image" size={28} className="mx-auto" />
               <p className="mt-2 text-sm font-medium">No image available</p>
-              <p className="mt-1 text-xs text-slate-500">Image placeholder</p>
+              <p className="mt-1 text-xs text-slate-500">No frame was saved with this alert.</p>
             </div>
           )}
         </div>
@@ -145,7 +145,7 @@ export default function AIAnalysisPage() {
       />
 
       <IconNote type="info" className="mb-5">
-        Alerts shown here are stored observations. Fish-health screening uses rule-based guidance, not a trained image-diagnosis model.
+        Fish and handling alerts come from the trained camera model; the lethargy reading uses a movement threshold.
       </IconNote>
 
       {error && (
