@@ -4,9 +4,12 @@ import sys
 import cv2
 from ultralytics import YOLO
 import mysql.connector
+import socket
 import time
 from datetime import datetime
 from dotenv import load_dotenv
+
+from live_stream import start_stream_server
 
 # A cp1252 console cannot encode the emoji in the log lines below; without this an alert kills the worker.
 sys.stdout.reconfigure(errors="replace")
@@ -75,6 +78,8 @@ def insert_alert(alert_type, species, probable_cause, image_path):
 # --- 3. START CAMERA ---
 # CAMERA_SOURCE is the pond camera's MJPEG URL, or a webcam index like 0.
 CAMERA_SOURCE = os.environ.get("CAMERA_SOURCE", "0")
+# A preview window needs a desktop session. Keep 0 to run the worker headless.
+SHOW_WINDOW = os.environ.get("SHOW_WINDOW", "0") == "1"
 
 
 def open_camera():
@@ -85,6 +90,22 @@ def open_camera():
 
 
 cap = open_camera()
+
+
+# --- 3b. LIVE VIEW ---
+# The worker holds the camera, so it also serves the frames it draws on. The
+# dashboard shows that stream, and the browser needs no camera permission.
+STREAM_PORT = os.environ.get("STREAM_PORT", "8090")
+try:
+    frames, stream_server = start_stream_server(STREAM_PORT)
+    try:
+        stream_host = socket.gethostbyname(socket.gethostname())
+    except OSError:
+        stream_host = "localhost"
+    print(f"Live stream ready: http://{stream_host}:{STREAM_PORT}/stream")
+except OSError as error:
+    frames = None
+    print(f"Live stream not started on port {STREAM_PORT}: {error}")
 
 if not cap.isOpened():
     print(f"Camera source not reachable yet: {CAMERA_SOURCE}")
@@ -112,6 +133,13 @@ while True:
     # Run YOLO
     results = model(frame, imgsz=640, conf=0.6, verbose=False)
     annotated_frame = results[0].plot()
+
+    # Publish the frame for the live view.
+    if frames is not None:
+        encoded, buffer = cv2.imencode(".jpg", annotated_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 70])
+        if encoded:
+            frames.set(buffer.tobytes())
+
     detected = [results[0].names[int(c)] for c in results[0].boxes.cls]
     species_seen = next((FISH_SPECIES[name] for name in detected if name in FISH_SPECIES), "Unknown")
 
@@ -175,8 +203,11 @@ while True:
 
     prev_frame = gray
 
-    cv2.imshow("AI Worker", annotated_frame)
-    if cv2.waitKey(1) == ord('q'): break
+    if SHOW_WINDOW:
+        cv2.imshow("AI Worker", annotated_frame)
+        if cv2.waitKey(1) == ord('q'):
+            break
 
 cap.release()
-cv2.destroyAllWindows()
+if SHOW_WINDOW:
+    cv2.destroyAllWindows()

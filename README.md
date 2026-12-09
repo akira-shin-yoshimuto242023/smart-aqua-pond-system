@@ -109,16 +109,17 @@ Edit `PROBES` in the sketch to match your hardware. Only the probes listed there
 
 ```cpp
 ProbeConfig PROBES[] = {
-  { "temperature",     PROBE_DS18B20, 4,  -1 },  // DS18B20 data pin
-  { "ph_level",        PROBE_ANALOG,  34, -1 },  // analog pH module output
-  { "ammonia_level",   PROBE_ANALOG,  35, -1 },  // analog ammonia module output
-  { "feed_weight",     PROBE_HX711,   32, 33 },  // HX711 data pin, clock pin
+  { "temperature",     PROBE_DS18B20, 4,  -1, 1.0,       0.0 },  // DS18B20 data pin
+  { "ph_level",        PROBE_ANALOG,  34, -1, -0.004477, 20.89 },  // analog pH module output
+  { "ammonia_level",   PROBE_ANALOG,  35, -1, 0.001221,  0.0 },  // analog ammonia module output
+  { "feed_weight",     PROBE_HX711,   32, 33, 0.0001,    0.0 },  // HX711 data pin, clock pin
 };
 ```
 
-- `PROBE_ANALOG` posts the average raw ADC count (0–4095 at 11 dB attenuation). Use ADC1 pins (32–39); ADC2 pins cannot be read while Wi-Fi is on.
+- `PROBE_ANALOG` averages 8 samples and converts the counts with the probe's `scale` and `offset`, so the value is posted in the unit of the column. Use ADC1 pins (32–39); ADC2 pins cannot be read while Wi-Fi is on.
 - `PROBE_DS18B20` posts °C. Set `USE_DS18B20` to `1` and install the **OneWire** and **DallasTemperature** libraries first.
-- `PROBE_HX711` posts raw load-cell counts. Set `USE_HX711` to `1` and install the **HX711** library first.
+- `PROBE_HX711` converts raw load-cell counts with `scale` (kg per count). Set `USE_HX711` to `1` and install the **HX711** library first.
+- The `scale` and `offset` values are starting points for testing. Measure your probes in the pond water and replace them before you trust the readings.
 - Probes whose library flag is `0` are skipped at boot with a serial message, so the sketch still compiles and runs without those libraries.
 - `READING_INTERVAL_MS` (default 30 s) controls how often readings are posted. Post the value in the unit the column stores, because the backend keeps it as sent.
 
@@ -132,7 +133,7 @@ curl -X POST http://localhost:5000/api/sensors/readings \
   -d '{"temperature":27.4,"ph_level":7.6,"ammonia_level":0.58,"feed_weight":1.2}'
 ```
 
-Values are stored exactly as posted, in the unit of the matching `sensor_readings` column: °C, pH, mg/L and kg. Send only the probes the board has, because omitted sensors are stored as `NULL`. A payload with none of the four keys is rejected with a 400, and so is a value outside the range of its column.
+Values are stored exactly as posted, in the unit of the matching `sensor_readings` column: °C, pH, mg/L, kg, cm, ppm and V. Send only the probes the board has, because omitted sensors are stored as `NULL`. A payload with none of the seven keys is rejected with a 400. A value outside the range of its column is stored as `NULL` and returned in `warnings`, so one bad probe never discards the other readings.
 
 ## Device camera
 Set `CAMERA_STREAM_URL` in `backend/.env` to the MJPEG address of the camera and save the file. The API restarts automatically when `.env` changes.
@@ -145,7 +146,21 @@ CAMERA_STREAM_URL=http://192.168.1.50:81/stream
 - The address must be reachable from the computer running the browser, so keep the camera and the laptop on the same network and use the camera's LAN address, never `localhost`.
 - The ESP32-CAM `camera_web_server` sketch serves `http://<ip>:81/stream`; IP webcams commonly use `/mjpeg`, `/video.mjpg`, or `/mjpg/video.mjpg`. Open the address directly in a browser tab first to confirm it shows video, then paste it into `.env`. Use the stream address, not a single-frame snapshot address.
 - If the feed drops, the panel shows "Stream unavailable" and retries every 8 seconds; **Reload** forces an immediate retry.
-- With `CAMERA_STREAM_URL` left empty, the browser webcam is requested automatically when the page opens.
+- With `CAMERA_STREAM_URL` left empty, the browser webcam starts automatically when the page opens. The page prefers an attached USB camera over the built-in camera, and it switches when a USB camera is plugged in or removed while the page is open.
+
+### Live view from the AI worker
+`ai-worker.py` already holds the pond camera, so it serves its annotated frames as MJPEG on port 8090. The browser needs no camera permission, so the feed also shows on a phone.
+
+```
+CAMERA_STREAM_URL=http://192.168.1.40:8090/stream
+```
+
+- Start `ai-worker.py`, then open `http://192.168.1.40:8090/stream` in a browser tab to confirm the feed.
+- Change the address when the worker runs on another computer, and allow port 8090 through the firewall.
+- Install the Python packages once: `python -m pip install opencv-python ultralytics mysql-connector-python python-dotenv`, then copy `ai-worker/.env.example` to `ai-worker/.env` and set the database password.
+- Set `SHOW_WINDOW=1` in `ai-worker/.env` to show the OpenCV preview window. Leave it at `0` to run without a desktop window.
+- `GET http://127.0.0.1:8090/frame.jpg` returns one frame; use it to test the stream without a browser.
+- A phone cannot use the USB webcam on `http://192.168.1.40:3000`, because browsers block camera access on plain HTTP. Use this worker stream instead.
 - Serving the dashboard over HTTPS requires an HTTPS camera address, otherwise the browser blocks the mixed-content request.
 
 ## API overview
@@ -157,6 +172,7 @@ All endpoints are prefixed with `/api`.
 - `GET /sensors/latest`
 - `GET /sensors/readings?limit=30`
 - `POST /sensors/readings` (Arduino/ESP32, requires the `x-device-key` header)
+- `POST /sensors/wifi-ingest` (older sketches, same device key and stored values as `/sensors/readings`)
 - `GET /alerts`
 - `POST /alerts` (authenticated)
 - `PATCH /alerts/:id/resolve` (authenticated)

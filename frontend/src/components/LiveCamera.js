@@ -12,6 +12,27 @@ function savedDeviceId() {
   return window.localStorage.getItem(DEVICE_ID_KEY) || "";
 }
 
+// A USB camera usually says so in its label; a built-in camera says
+// integrated, internal, or HD camera. The label is only readable after the
+// browser has camera permission, so this runs after the first stream starts.
+function cameraRank(device) {
+  const label = (device.label || "").toLowerCase();
+  if (/usb|external|uvc/.test(label)) return 3;
+  if (/webcam|web camera/.test(label)) return 2;
+  if (/integrat|built-?in|internal|facetime|hd camera/.test(label)) return 0;
+  return 1;
+}
+
+// Keeps the saved camera unless an attached camera ranks higher.
+function pickPreferredCamera(devices, savedId = "") {
+  if (!devices.length) return "";
+  const bestRank = Math.max(...devices.map(cameraRank));
+  const saved = devices.find((device) => device.deviceId === savedId);
+  if (saved && cameraRank(saved) >= bestRank) return saved.deviceId;
+  const preferred = devices.find((device) => cameraRank(device) === bestRank);
+  return preferred?.deviceId || "";
+}
+
 export default function LiveCamera({ title = "Live Footage" }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -21,6 +42,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
   const [message, setMessage] = useState("");
   const [streamFailed, setStreamFailed] = useState(false);
   const [streamAttempt, setStreamAttempt] = useState(0);
+  const [preferWebcam, setPreferWebcam] = useState(false);
   const [devices, setDevices] = useState([]);
   const [deviceId, setDeviceId] = useState("");
 
@@ -46,14 +68,25 @@ export default function LiveCamera({ title = "Live Footage" }) {
     stopCamera();
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          ...(nextId ? { deviceId: { exact: nextId } } : {}),
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        },
-        audio: false,
-      });
+      // A pending permission prompt can leave the panel on "Starting" forever,
+      // so stop waiting after 15 seconds and show the retry message.
+      const stream = await Promise.race([
+        navigator.mediaDevices.getUserMedia({
+          video: {
+            ...(nextId ? { deviceId: { exact: nextId } } : {}),
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        }),
+        new Promise((resolve, reject) => {
+          window.setTimeout(() => {
+            const timeout = new Error("The camera did not start in time.");
+            timeout.name = "TimeoutError";
+            reject(timeout);
+          }, 15000);
+        }),
+      ]);
       streamRef.current = stream;
       if (videoRef.current) videoRef.current.srcObject = stream;
       setActive(true);
@@ -69,11 +102,14 @@ export default function LiveCamera({ title = "Live Footage" }) {
         setDeviceId(chosen);
         window.localStorage.setItem(DEVICE_ID_KEY, chosen);
       }
+      return chosen;
     } catch (err) {
       if (err.name === "NotAllowedError") {
         setMessage("Camera permission was denied. Allow camera access in the browser, then try again.");
+      } else if (err.name === "TimeoutError") {
+        setMessage("The camera did not start. Allow the camera permission and check that the USB webcam is connected.");
       } else if (err.name === "NotFoundError") {
-        setMessage("No USB camera was found. Connect the webcam, then try again.");
+        setMessage("No camera was found. Connect the USB webcam, then try again.");
       } else if (err.name === "OverconstrainedError") {
         // The saved camera was unplugged, so list what is attached now and let it be re-picked.
         window.localStorage.removeItem(DEVICE_ID_KEY);
@@ -87,6 +123,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
       } else {
         setMessage(`Could not start the camera (${err.name}).`);
       }
+      return "";
     } finally {
       setStarting(false);
     }
@@ -108,7 +145,21 @@ export default function LiveCamera({ title = "Live Footage" }) {
         if (data.camera?.mode === "usb") {
           const saved = savedDeviceId();
           setDeviceId(saved);
-          startCamera(saved);
+          // Start the default camera, then read the labels and switch to the
+          // attached USB camera if it is not the one that opened.
+          startCamera(saved).then(async (opened) => {
+            if (cancelled || !opened) return;
+            const listed = (await navigator.mediaDevices.enumerateDevices()).filter(
+              (device) => device.kind === "videoinput"
+            );
+            setDevices(listed);
+            const preferred = pickPreferredCamera(listed, saved);
+            if (preferred && preferred !== opened) {
+              setDeviceId(preferred);
+              window.localStorage.setItem(DEVICE_ID_KEY, preferred);
+              startCamera(preferred);
+            }
+          });
         }
       })
       .catch((err) => {
@@ -124,8 +175,42 @@ export default function LiveCamera({ title = "Live Footage" }) {
     };
   }, [startCamera]);
 
-  const usingStream = camera?.mode === "stream" && camera.streamUrl;
+  const usingStream = camera?.mode === "stream" && camera.streamUrl && !preferWebcam;
   const activeLabel = devices.find((device) => device.deviceId === deviceId)?.label;
+
+  // A camera plugged in or removed while this page is open is picked up here.
+  useEffect(() => {
+    const media = typeof navigator !== "undefined" ? navigator.mediaDevices : null;
+    if (usingStream || !media?.addEventListener) return undefined;
+
+    const handleDeviceChange = async () => {
+      const listed = (await media.enumerateDevices()).filter(
+        (device) => device.kind === "videoinput"
+      );
+      setDevices(listed);
+      if (!listed.length) return;
+      const preferred = pickPreferredCamera(listed, savedDeviceId());
+      if (preferred && preferred !== deviceId) {
+        setDeviceId(preferred);
+        window.localStorage.setItem(DEVICE_ID_KEY, preferred);
+        startCamera(preferred);
+      }
+    };
+
+    media.addEventListener("devicechange", handleDeviceChange);
+    return () => media.removeEventListener("devicechange", handleDeviceChange);
+  }, [usingStream, deviceId, startCamera]);
+
+  // The stream can start before the <video> element is mounted, so attach it
+  // again when the webcam view replaces the stream view.
+  useEffect(() => {
+    if (usingStream) return;
+    const video = videoRef.current;
+    if (video && streamRef.current && !video.srcObject) {
+      video.srcObject = streamRef.current;
+      setActive(true);
+    }
+  }, [usingStream]);
 
   // MJPEG devices drop connections often; retry without asking the operator to click.
   useEffect(() => {
@@ -198,6 +283,16 @@ export default function LiveCamera({ title = "Live Footage" }) {
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/70 p-6 text-center text-sm text-white">
                 <Icon name="warning" size={30} className="text-amber-300" />
                 <p>The configured camera stream could not be loaded. Check the device address and network.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreferWebcam(true);
+                    startCamera(deviceId);
+                  }}
+                  className="min-h-11 rounded-lg border border-white/40 px-4 text-xs font-semibold text-white hover:bg-white/10"
+                >
+                  Use this computer's camera
+                </button>
               </div>
             )}
           </div>
@@ -237,7 +332,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
             <IconNote type={message ? "warning" : "info"} className="flex-1 text-xs">
               {active
                 ? `Showing ${activeLabel || "the selected camera"} on this computer.`
-                : message || "The pond camera starts automatically when this page opens."}
+                : message || "The attached USB camera starts automatically when this page opens."}
               {message && !active && (
                 <button
                   type="button"
