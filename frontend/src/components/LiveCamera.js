@@ -207,7 +207,10 @@ export default function LiveCamera({ title = "Live Footage" }) {
         }
       })
       .catch((err) => {
-        if (!cancelled) setMessage(err.message);
+        if (cancelled) return;
+        // The camera settings did not load, so try the computer camera anyway.
+        setMessage(err.message);
+        startPreferredCamera();
       });
 
     return () => {

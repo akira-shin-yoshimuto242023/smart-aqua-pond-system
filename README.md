@@ -162,6 +162,7 @@ CAMERA_STREAM_URL=http://192.168.1.40:8090/stream
 - Change the address when the worker runs on another computer, and allow port 8090 through the firewall.
 - Install the Python packages once: `python -m pip install opencv-python ultralytics mysql-connector-python python-dotenv`, then copy `ai-worker/.env.example` to `ai-worker/.env` and set the database password.
 - Set `SHOW_WINDOW=1` in `ai-worker/.env` to show the OpenCV preview window. Leave it at `0` to run without a desktop window.
+- The worker lists the attached cameras and opens the best one. A USB or external camera wins over the camera built into a laptop, and `CAMERA_SOURCE` is only a hint. It looks again every 10 seconds, so a USB webcam that is plugged in replaces the current camera, and a lost frame makes it scan for a camera again.
 - `GET http://127.0.0.1:8090/frame.jpg` returns one frame; use it to test the stream without a browser.
 - A phone cannot use the USB webcam on `http://192.168.1.40:3000`, because browsers block camera access on plain HTTP. Use this worker stream instead.
 - Serving the dashboard over HTTPS requires an HTTPS camera address, otherwise the browser blocks the mixed-content request.

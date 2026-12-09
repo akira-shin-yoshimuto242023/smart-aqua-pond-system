@@ -9,10 +9,11 @@ import time
 from datetime import datetime
 from dotenv import load_dotenv
 
+from camera_source import better_camera, open_camera
 from live_stream import start_stream_server
 
 # A cp1252 console cannot encode the emoji in the log lines below; without this an alert kills the worker.
-sys.stdout.reconfigure(errors="replace")
+sys.stdout.reconfigure(errors="replace", line_buffering=True)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(HERE, ".env"))
@@ -76,20 +77,17 @@ def insert_alert(alert_type, species, probable_cause, image_path):
         return False
 
 # --- 3. START CAMERA ---
-# CAMERA_SOURCE is the pond camera's MJPEG URL, or a webcam index like 0.
+# CAMERA_SOURCE is the pond camera's MJPEG URL, a video file, or a webcam index.
+# A webcam index is a hint: the attached cameras are ranked, so a USB webcam
+# wins over the camera built into the laptop.
 CAMERA_SOURCE = os.environ.get("CAMERA_SOURCE", "0")
 # A preview window needs a desktop session. Keep 0 to run the worker headless.
 SHOW_WINDOW = os.environ.get("SHOW_WINDOW", "0") == "1"
+# How often to look for a better camera while the worker runs.
+CAMERA_CHECK_SECONDS = 10
 
 
-def open_camera():
-    capture = cv2.VideoCapture(int(CAMERA_SOURCE) if CAMERA_SOURCE.isdigit() else CAMERA_SOURCE)
-    capture.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-    capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-    return capture
-
-
-cap = open_camera()
+cap, camera_label = open_camera(CAMERA_SOURCE)
 
 
 # --- 3b. LIVE VIEW ---
@@ -107,10 +105,10 @@ except OSError as error:
     frames = None
     print(f"Live stream not started on port {STREAM_PORT}: {error}")
 
-if not cap.isOpened():
-    print(f"Camera source not reachable yet: {CAMERA_SOURCE}")
-    print("Retrying every 2 seconds. Press Ctrl+C to stop.")
-print(f"Camera source: {CAMERA_SOURCE}")
+if cap is None:
+    print(f"No camera opened yet. Looking for an attached camera every 2 seconds.")
+else:
+    print(f"Camera in use: {camera_label}")
 
 prev_frame = None
 stress_timer = 0
@@ -119,15 +117,33 @@ resting_timer = 0
 event_timers = {name: 0 for name in EVENT_ALERTS}
 alert_cooldown = 0  # Prevent spamming the database
 
+last_camera_check = time.time()
+
 while True:
+    if cap is None:
+        time.sleep(2)
+        cap, camera_label = open_camera(CAMERA_SOURCE)
+        if cap is not None:
+            print(f"Camera in use: {camera_label}")
+        continue
+
+    # A USB webcam plugged in while the worker runs replaces the built-in one.
+    if time.time() - last_camera_check > CAMERA_CHECK_SECONDS:
+        last_camera_check = time.time()
+        better_cap, better_label = better_camera(camera_label)
+        if better_cap is not None:
+            cap.release()
+            cap, camera_label = better_cap, better_label
+            prev_frame = None
+            print(f"Camera switched to: {camera_label}")
+
     ret, frame = cap.read()
     if not ret:
-        # A Wi-Fi camera loses frames; reopen the stream instead of ending the worker.
+        # The camera was unplugged or lost frames; look for a camera again.
         cap.release()
-        print("Camera frame lost, reconnecting...")
-        time.sleep(2)
-        cap = open_camera()
+        cap = None
         prev_frame = None
+        print("Camera frame lost, looking for a camera...")
         continue
 
     # Run YOLO
