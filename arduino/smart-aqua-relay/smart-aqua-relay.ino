@@ -56,16 +56,25 @@ struct ProbeConfig {
   ProbeType type;
   int pin;          // signal pin, or load-cell data pin for HX711
   int clockPin;     // HX711 clock pin, -1 for every other type
+  float scale;      // value = raw * scale + offset
+  float offset;
 };
 
 // Only probes listed here are read and posted. Use PROBE_OFF for anything that
 // is not wired. Analog probes must use ADC1 pins (32-39); ADC2 cannot be read
 // while Wi-Fi is on.
+//
+// scale and offset turn raw counts into the unit of the backend column.
+// The values below are starting points for testing. Replace them with numbers
+// measured with your own probes in the pond water.
 ProbeConfig PROBES[] = {
-  { "temperature",     PROBE_DS18B20, 4,  -1 },
-  { "ph_level",        PROBE_ANALOG,  34, -1 },
-  { "ammonia_level",   PROBE_ANALOG,  35, -1 },
-  { "feed_weight",     PROBE_HX711,   32, 33 },
+  { "temperature",     PROBE_DS18B20, 4,  -1, 1.0,       0.0 },
+  // pH probe: 12-bit ADC on 3.3 V, 2.5 V at pH 7, 0.18 V per pH unit.
+  { "ph_level",        PROBE_ANALOG,  34, -1, -0.004477, 20.89 },
+  // Ammonia probe: 0 to 4095 counts mapped to 0 to 5 mg/L.
+  { "ammonia_level",   PROBE_ANALOG,  35, -1, 0.001221,  0.0 },
+  // Load cell: kg per HX711 count. Read the value from a known weight.
+  { "feed_weight",     PROBE_HX711,   32, 33, 0.0001,    0.0 },
 };
 
 const int PROBE_COUNT = sizeof(PROBES) / sizeof(PROBES[0]);
@@ -120,7 +129,8 @@ void maintainWiFi() {
 }
 
 // The backend stores each value as sent, so every probe must report the unit
-// of its column (C, pH, mg/L, kg). Convert counts in readProbe() for your probe.
+// of its column (C, pH, mg/L, kg). readProbe() applies each probe's scale and
+// offset, which turn raw ADC and HX711 counts into those units.
 void prepareProbes() {
   analogReadResolution(12);
 
@@ -158,7 +168,8 @@ bool readProbe(ProbeConfig &probe, String &formatted) {
         total += analogRead(probe.pin);
         delay(2);
       }
-      formatted = String(total / ANALOG_SAMPLES);
+      float raw = (float)total / ANALOG_SAMPLES;
+      formatted = String(raw * probe.scale + probe.offset, 2);
       return true;
     }
 
@@ -180,7 +191,7 @@ bool readProbe(ProbeConfig &probe, String &formatted) {
       HX711 scale;
       scale.begin(probe.pin, probe.clockPin);
       if (!scale.is_ready()) return false;
-      formatted = String(scale.read_average(5));
+      formatted = String(scale.read_average(5) * probe.scale + probe.offset, 2);
       return true;
     }
 #endif
