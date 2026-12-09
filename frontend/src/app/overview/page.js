@@ -314,12 +314,13 @@ export default function OverviewPage() {
                   key={row.id}
                   className="border-b border-slate-100 last:border-0 hover:bg-slate-50"
                 >
-                 <td className="p-3 font-medium">{formatValue(row.temperature)}</td>
-<td className="p-3">{formatValue(row.ph_level)}</td>
-<td className="p-3">{formatValue(row.ammonia_level, 2)}</td>
-<td className="p-3">{formatWaterLevel(row.avg_water_level)}</td>
-<td className="p-3">{formatValue(row.avg_tds_ppm, 0)}</td>
-<td className="p-3">{formatValue(row.avg_turbidity_voltage, 2)}</td>
+                  <td className="p-3 font-medium">{formatTimestamp(row.timestamp)}</td>
+                  <td className="p-3">{formatValue(row.temperature)}</td>
+                  <td className="p-3">{formatValue(row.ph_level)}</td>
+                  <td className="p-3">{formatValue(row.ammonia_level, 2)}</td>
+                  <td className="p-3">{formatWaterLevel(row.water_level)}</td>
+                  <td className="p-3">{formatValue(row.tds_ppm, 0)}</td>
+                  <td className="p-3">{formatValue(row.turbidity_voltage, 2)}</td>
 <td className="p-3">{formatValue(row.feed_weight, 2)}</td>
                   <td className="p-3">
                     <span

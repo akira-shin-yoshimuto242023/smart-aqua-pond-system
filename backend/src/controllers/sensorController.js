@@ -9,6 +9,9 @@ const SENSORS = [
   { key: "ph_level", label: "pH", unit: "pH", decimals: 1, min: 0, max: 99.9 },
   { key: "ammonia_level", label: "Ammonia", unit: "mg/L", decimals: 2, min: 0, max: 99.99 },
   { key: "feed_weight", label: "Feed hopper weight", unit: "kg", decimals: 2, min: 0, max: 999.99 },
+  { key: "water_level", label: "Water level", unit: "cm", decimals: 0, min: 0, max: 400 },
+  { key: "tds_ppm", label: "TDS", unit: "ppm", decimals: 2, min: 0, max: 99999.99 },
+  { key: "turbidity_voltage", label: "Turbidity", unit: "V", decimals: 2, min: 0, max: 5 },
 ];
 
 async function latest(req, res) {
@@ -47,11 +50,13 @@ async function createDemoReading(req, res) {
 
 // The Arduino/ESP32 posts values in engineering units here and they are stored
 // as sent. A board may only carry some probes, so an absent sensor is stored as
-// NULL instead of a guessed value.
+// NULL. A value outside its column range is also stored as NULL and reported as
+// a warning, so one bad probe does not discard the other readings.
 function readPostedValues(body) {
   const readings = {};
-  const errors = [];
+  const warnings = [];
   let provided = 0;
+  let valid = 0;
 
   for (const sensor of SENSORS) {
     const rawValue = body?.[sensor.key];
@@ -65,19 +70,30 @@ function readPostedValues(body) {
     const value = Number(rawValue);
 
     if (!Number.isFinite(value) || Math.abs(value) > 1e9) {
-      errors.push(`The ${sensor.label.toLowerCase()} value is not a number.`);
+      readings[sensor.key] = null;
+      warnings.push(`The ${sensor.label.toLowerCase()} value is not a number and was not stored.`);
     } else if (value < sensor.min || value > sensor.max) {
-      errors.push(`The ${sensor.label.toLowerCase()} value ${value} is outside ${sensor.min}–${sensor.max} ${sensor.unit}.`);
+      readings[sensor.key] = null;
+      warnings.push(
+        `The ${sensor.label.toLowerCase()} value ${value} is outside ${sensor.min}–${sensor.max} ${sensor.unit} and was not stored.`
+      );
     } else {
       readings[sensor.key] = Number(value.toFixed(sensor.decimals));
+      valid += 1;
     }
   }
 
   if (!provided) {
-    errors.push(`Send at least one of: ${SENSORS.map((sensor) => sensor.key).join(", ")}.`);
+    return {
+      success: false,
+      errors: [`Send at least one of: ${SENSORS.map((sensor) => sensor.key).join(", ")}.`],
+    };
+  }
+  if (!valid) {
+    return { success: false, errors: warnings };
   }
 
-  return errors.length ? { success: false, errors } : { success: true, readings };
+  return { success: true, readings, warnings };
 }
 
 async function ingestReadings(req, res) {
@@ -93,13 +109,27 @@ async function ingestReadings(req, res) {
 
   const [insert] = await pool.execute(
     `INSERT INTO sensor_readings
-      (temperature, ph_level, ammonia_level, feed_weight, status)
-     VALUES (?, ?, ?, ?, ?)`,
-    [values.temperature, values.ph_level, values.ammonia_level, values.feed_weight, status]
+      (temperature, ph_level, ammonia_level, feed_weight, water_level, tds_ppm, turbidity_voltage, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      values.temperature,
+      values.ph_level,
+      values.ammonia_level,
+      values.feed_weight,
+      values.water_level,
+      values.tds_ppm,
+      values.turbidity_voltage,
+      status,
+    ]
   );
 
   const [rows] = await pool.execute("SELECT * FROM sensor_readings WHERE id = ?", [insert.insertId]);
-  res.status(201).json({ success: true, simulated: false, reading: rows[0] });
+  res.status(201).json({
+    success: true,
+    simulated: false,
+    reading: rows[0],
+    warnings: result.warnings,
+  });
 }
 
 module.exports = {
