@@ -45,6 +45,24 @@ CREATE TABLE IF NOT EXISTS fish_inventory (
     estimated_weight_grams INT
 );
 
+-- Seed data: 5 Betta fish + 5 Goldfish
+INSERT INTO fish_inventory
+    (species, category, status, date_added, date_deceased, cause_of_death, estimated_weight_grams)
+VALUES
+    -- Betta fish (Betta splendens) - 2-5 g typical adult weight
+    ('Betta fish', 'Halfmoon',   'Alive', '2026-08-14 09:15:00', NULL,                  NULL,                              4),
+    ('Betta fish', 'Crowntail',  'Alive', '2026-08-14 09:20:00', NULL,                  NULL,                              3),
+    ('Betta fish', 'Plakat',     'Sold',  '2026-07-02 10:05:00', NULL,                  NULL,                              5),
+    ('Betta fish', 'Veiltail',   'Dead',  '2026-06-18 11:40:00', '2026-08-30 07:25:00', 'Bacterial fin rot',               2),
+    ('Betta fish', 'Double Tail','Alive', '2026-10-05 14:00:00', NULL,                  NULL,                              4),
+
+    -- Goldfish (Carassius auratus) - 40-160 g depending on variety/age
+    ('Goldfish',   'Common',     'Alive', '2026-05-21 08:00:00', NULL,                  NULL,                            145),
+    ('Goldfish',   'Fantail',    'Alive', '2026-06-09 09:30:00', NULL,                  NULL,                             92),
+    ('Goldfish',   'Oranda',     'Alive', '2026-07-27 10:45:00', NULL,                  NULL,                            118),
+    ('Goldfish',   'Ryukin',     'Dead',  '2026-04-15 08:20:00', '2026-09-02 06:50:00', 'Swim bladder disease',           76),
+    ('Goldfish',   'Comet',      'Sold',  '2026-09-30 13:10:00', NULL,                  NULL,                             63);
+
 CREATE TABLE IF NOT EXISTS feed_inventory (
     id INT AUTO_INCREMENT PRIMARY KEY,
     date DATE DEFAULT (CURRENT_DATE),
