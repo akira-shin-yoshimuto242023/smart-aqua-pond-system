@@ -68,6 +68,14 @@ npm run dev
 ```
 Open http://localhost:3000.
 
+### Access from a phone
+Keep the phone and this computer on the same Wi-Fi network, start both servers, then open `http://<this-computer-LAN-IP>:3000` on the phone, for example `http://192.168.1.40:3000`.
+
+- The frontend listens on all interfaces. Windows Firewall must allow Node.js on the private network for ports 3000 and 5000.
+- The API address follows the page host, so the phone calls `http://192.168.1.40:5000/api` instead of its own `localhost`.
+- CORS accepts the configured `FRONTEND_URL` and private LAN addresses, so no change is needed when the IP changes.
+- The USB webcam needs a secure address. Phones block it over plain HTTP on a LAN IP. Use `CAMERA_STREAM_URL` with a network camera to see footage on a phone.
+
 ## 4. Login
 Use the username and password configured in `backend/.env` when running `npm run set-admin`.
 

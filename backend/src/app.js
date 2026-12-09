@@ -15,8 +15,33 @@ const controlRoutes = require("./routes/controlRoutes");
 
 const app = express();
 
+// The dashboard is often opened from another device on the same network, so the
+// browser sends an origin such as http://192.168.1.40:3000. FRONTEND_URL alone
+// would reject it. Allow the configured origins and private LAN addresses.
+const PRIVATE_HOST = /^(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true; // curl, the ESP32, and same-origin requests
+  const configured = (process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (configured.includes(origin)) return true;
+
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  return PRIVATE_HOST.test(parsed.hostname);
+}
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || "http://localhost:3000"
+  origin(origin, callback) {
+    callback(null, isAllowedOrigin(origin));
+  },
 }));
 app.use(express.json({ limit: "1mb" }));
 
@@ -52,5 +77,6 @@ app.use((error, req, res, next) => {
   console.error("API error:", error.message);
   res.status(500).json({ success: false, message: "An unexpected server error occurred." });
 });
+
 
 module.exports = app;

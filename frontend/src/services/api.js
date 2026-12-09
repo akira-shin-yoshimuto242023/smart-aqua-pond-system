@@ -1,4 +1,29 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+const DEFAULT_API_URL = "http://localhost:5000/api";
+
+function isLoopbackHost(hostname) {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+}
+
+// The dashboard can be opened from another device, e.g. a phone at
+// http://192.168.1.40:3000. On that device "localhost" is the phone itself,
+// so a loopback API address is replaced with the host that served the page.
+export function getApiBaseUrl() {
+  const configured = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
+  if (typeof window === "undefined") return configured || DEFAULT_API_URL;
+
+  const { protocol, hostname } = window.location;
+  if (!configured) return `${protocol}//${hostname}:5000/api`;
+
+  try {
+    const url = new URL(configured);
+    if (isLoopbackHost(url.hostname) && !isLoopbackHost(hostname)) {
+      return `${protocol}//${hostname}:5000/api`;
+    }
+    return configured;
+  } catch {
+    return configured;
+  }
+}
 
 export function getToken() {
   if (typeof window === "undefined") return null;
@@ -10,7 +35,7 @@ export async function apiRequest(path, options = {}) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
     headers,
     cache: "no-store",
