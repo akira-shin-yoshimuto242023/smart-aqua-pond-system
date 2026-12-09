@@ -14,3 +14,4 @@ package-lock.json
 .venv/
 __pycache__/
 backend/uploads/
+weights*.pt

@@ -41,6 +41,11 @@ EVENT_ALERTS = {
     "Empty_Acquarium": ("Empty tank", "Non-fish", "Camera sees an empty tank"),
 }
 
+# Fish held in the top band of the frame are gasping at the surface; fish held in
+# the bottom band are resting on the substrate. Both are stress signs.
+SURFACE_ZONE = 0.2
+BOTTOM_ZONE = 0.8
+
 
 SNAPSHOT_DIR = os.path.join(HERE, "..", "backend", "uploads", "ai-snapshots")
 
@@ -88,6 +93,8 @@ print(f"Camera source: {CAMERA_SOURCE}")
 
 prev_frame = None
 stress_timer = 0
+gasping_timer = 0
+resting_timer = 0
 event_timers = {name: 0 for name in EVENT_ALERTS}
 alert_cooldown = 0  # Prevent spamming the database
 
@@ -129,6 +136,32 @@ while True:
                         alert_cooldown = 300 # Wait 300 frames before alerting again
         else:
             stress_timer = 0
+
+    # Where the fish sit in the frame is a second stress signal: held at the
+    # surface usually means low oxygen, held on the bottom usually means lethargy.
+    fish_centers = [
+        (float(box[1]) + float(box[3])) / 2
+        for box, cls in zip(results[0].boxes.xyxy, results[0].boxes.cls)
+        if results[0].names[int(cls)] in FISH_SPECIES
+    ]
+    frame_height = frame.shape[0]
+    gasping = any(center < frame_height * SURFACE_ZONE for center in fish_centers)
+    resting = any(center > frame_height * BOTTOM_ZONE for center in fish_centers)
+
+    gasping_timer = gasping_timer + 1 if gasping else 0
+    resting_timer = resting_timer + 1 if resting else 0
+
+    if fish_centers:
+        for zone in (SURFACE_ZONE, BOTTOM_ZONE):
+            y = int(frame_height * zone)
+            cv2.line(annotated_frame, (0, y), (frame.shape[1], y), (255, 0, 0), 1)
+
+    if gasping_timer == 30 and alert_cooldown == 0:
+        if insert_alert("Stress", species_seen, "Fish gasping at the surface, possible low oxygen", save_snapshot(annotated_frame, "Stress")):
+            alert_cooldown = 300
+    if resting_timer == 30 and alert_cooldown == 0:
+        if insert_alert("Stress", species_seen, "Fish held on the bottom, possible lethargy", save_snapshot(annotated_frame, "Stress")):
+            alert_cooldown = 300
 
     # Non-fish detections use the same cooldown so the table is not flooded.
     for class_name, (alert_type, species, probable_cause) in EVENT_ALERTS.items():
