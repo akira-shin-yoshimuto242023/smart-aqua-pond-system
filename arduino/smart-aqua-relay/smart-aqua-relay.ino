@@ -52,7 +52,7 @@ enum ProbeType {
 };
 
 struct ProbeConfig {
-  const char* key;  // must match a calibration key in the backend
+  const char* key;  // must match a sensor key the backend stores
   ProbeType type;
   int pin;          // signal pin, or load-cell data pin for HX711
   int clockPin;     // HX711 clock pin, -1 for every other type
@@ -119,8 +119,8 @@ void maintainWiFi() {
   }
 }
 
-// Reads are raw: the scale and offset saved in the dashboard are applied by the
-// backend, so a probe can be recalibrated without reflashing the board.
+// The backend stores each value as sent, so every probe must report the unit
+// of its column (C, pH, mg/L, kg). Convert counts in readProbe() for your probe.
 void prepareProbes() {
   analogReadResolution(12);
 

@@ -11,19 +11,6 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
     status VARCHAR(20) DEFAULT 'NORMAL'
 );
 
-CREATE TABLE IF NOT EXISTS sensor_calibrations (
-    sensor_key VARCHAR(30) PRIMARY KEY,
-    scale DECIMAL(12,6) NOT NULL DEFAULT 1.000000,
-    offset DECIMAL(12,6) NOT NULL DEFAULT 0.000000,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
-
-INSERT IGNORE INTO sensor_calibrations (sensor_key, scale, offset) VALUES
-    ('temperature', 1.000000, 0.000000),
-    ('ph_level', 1.000000, 0.000000),
-    ('ammonia_level', 1.000000, 0.000000),
-    ('feed_weight', 1.000000, 0.000000);
-
 CREATE TABLE IF NOT EXISTS ai_alerts (
     id INT AUTO_INCREMENT PRIMARY KEY,
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,

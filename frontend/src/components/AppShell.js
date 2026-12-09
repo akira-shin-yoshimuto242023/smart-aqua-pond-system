@@ -12,7 +12,6 @@ const links = [
   ["/response-feeding", "Response & Feeding", "feed"],
   ["/fish-inventory", "Fish Inventory", "fish"],
   ["/records", "Record History", "records"],
-  ["/sensors", "Sensor Calibration", "temperature"],
   ["/operator", "Operator", "user"],
 ];
 

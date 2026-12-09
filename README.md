@@ -120,14 +120,10 @@ ProbeConfig PROBES[] = {
 - `PROBE_DS18B20` posts °C. Set `USE_DS18B20` to `1` and install the **OneWire** and **DallasTemperature** libraries first.
 - `PROBE_HX711` posts raw load-cell counts. Set `USE_HX711` to `1` and install the **HX711** library first.
 - Probes whose library flag is `0` are skipped at boot with a serial message, so the sketch still compiles and runs without those libraries.
-- `READING_INTERVAL_MS` (default 30 s) controls how often readings are posted. Values are raw; the backend applies the calibration saved on the Sensor Calibration page.
+- `READING_INTERVAL_MS` (default 30 s) controls how often readings are posted. Post the value in the unit the column stores, because the backend keeps it as sent.
 
-## Sensor calibration
-Calibration constants are stored in the database and applied by the backend, so a probe can be recalibrated from the dashboard without reflashing the ESP32.
-
-1. In `backend`, run `npm run migrate:schema` once to create or update the database schema. It applies `database/schema.sql`, the single source of truth, and is safe to re-run.
-2. Open **Sensor Calibration** in the dashboard. For each probe, enter two raw values reported by the device and the true value measured with a reference (pH 4.00/7.00 buffers, a reference thermometer, an empty hopper and a known mass). **Calculate scale & offset** fills the fields; **Save calibration** stores them.
-3. Have the board post raw readings to `POST /api/sensors/readings` with the `x-device-key` header. The server converts each value with `calibrated = raw × scale + offset` before storing it in `sensor_readings`.
+### Posting readings
+Have the board post readings to `POST /api/sensors/readings` with the `x-device-key` header:
 
 ```bash
 curl -X POST http://localhost:5000/api/sensors/readings \
@@ -136,7 +132,7 @@ curl -X POST http://localhost:5000/api/sensors/readings \
   -d '{"temperature":27.4,"ph_level":7.6,"ammonia_level":0.58,"feed_weight":1.2}'
 ```
 
-The example uses the default identity calibration, so the posted numbers are already engineering values. Send only the probes the board has: omitted sensors are stored as `NULL`, and a payload with none of the four keys is rejected with a 400. A reading that calibrates outside the range of its stored column is also rejected with a 400. Recalibration applies to new readings only; existing rows keep the values they were stored with.
+Values are stored exactly as posted, in the unit of the matching `sensor_readings` column: °C, pH, mg/L and kg. Send only the probes the board has, because omitted sensors are stored as `NULL`. A payload with none of the four keys is rejected with a 400, and so is a value outside the range of its column.
 
 ## Device camera
 Set `CAMERA_STREAM_URL` in `backend/.env` to the MJPEG address of the camera and save the file. The API restarts automatically when `.env` changes.
@@ -160,9 +156,7 @@ All endpoints are prefixed with `/api`.
 - `GET /auth/me`
 - `GET /sensors/latest`
 - `GET /sensors/readings?limit=30`
-- `POST /sensors/readings` (Arduino/ESP32, requires the `x-device-key` header; raw values are calibrated by the server)
-- `GET /sensors/calibrations` (authenticated)
-- `PUT /sensors/calibrations/:sensor` (authenticated)
+- `POST /sensors/readings` (Arduino/ESP32, requires the `x-device-key` header)
 - `GET /alerts`
 - `POST /alerts` (authenticated)
 - `PATCH /alerts/:id/resolve` (authenticated)

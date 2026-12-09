@@ -61,14 +61,6 @@ async function updateExistingTables() {
       await pool.execute(`ALTER TABLE sensor_readings MODIFY ${column} ${type} NULL`);
     }
   }
-
-  const calibrations = await tableColumns("sensor_calibrations");
-  const redundant = ["label", "unit"].filter((column) => calibrations.has(column));
-  if (redundant.length) {
-    await pool.execute(
-      `ALTER TABLE sensor_calibrations DROP COLUMN ${redundant.join(", DROP COLUMN ")}`
-    );
-  }
 }
 
 async function migrate() {

@@ -1,7 +1,15 @@
-// Sensor readings, device ingest and calibration handlers.
+// Sensor readings, device ingest and demo handlers.
 // Route wiring: ../routes/sensorRoutes.js.
 const pool = require("../config/database");
-const calibration = require("../services/calibrationService");
+
+// The stored sensor_readings columns define the widest value each sensor may
+// produce, and the number of decimals the column can keep.
+const SENSORS = [
+  { key: "temperature", label: "Water temperature", unit: "°C", decimals: 1, min: -40, max: 999.9 },
+  { key: "ph_level", label: "pH", unit: "pH", decimals: 1, min: 0, max: 99.9 },
+  { key: "ammonia_level", label: "Ammonia", unit: "mg/L", decimals: 2, min: 0, max: 99.99 },
+  { key: "feed_weight", label: "Feed hopper weight", unit: "kg", decimals: 2, min: 0, max: 999.99 },
+];
 
 async function latest(req, res) {
   const [rows] = await pool.query("SELECT * FROM sensor_readings ORDER BY timestamp DESC, id DESC LIMIT 1");
@@ -37,45 +45,43 @@ async function createDemoReading(req, res) {
   res.status(201).json({ success: true, simulated: true, reading: rows[0] });
 }
 
-// Calibration is stored in the database and applied here, so a probe can be
-// recalibrated from the dashboard without reflashing the device.
-async function listCalibrations(req, res) {
-  const { sensors, setupRequired } = await calibration.listCalibrations();
-  res.json({ success: true, setupRequired, sensors });
-}
+// The Arduino/ESP32 posts values in engineering units here and they are stored
+// as sent. A board may only carry some probes, so an absent sensor is stored as
+// NULL instead of a guessed value.
+function readPostedValues(body) {
+  const readings = {};
+  const errors = [];
+  let provided = 0;
 
-async function saveCalibration(req, res) {
-  const sensor = calibration.sensorByKey(req.params.sensor);
-  if (!sensor) {
-    return res.status(400).json({ success: false, message: "Unknown sensor." });
-  }
+  for (const sensor of SENSORS) {
+    const rawValue = body?.[sensor.key];
 
-  const scale = Number(req.body?.scale);
-  const offset = Number(req.body?.offset);
-
-  if (!Number.isFinite(scale) || scale <= 0 || scale > 1000000) {
-    return res.status(400).json({ success: false, message: "Scale must be a positive number." });
-  }
-  if (!Number.isFinite(offset) || Math.abs(offset) > 1000000) {
-    return res.status(400).json({ success: false, message: "Offset must be a number between -1000000 and 1000000." });
-  }
-
-  try {
-    const saved = await calibration.saveCalibration(sensor.key, scale, offset);
-    res.json({ success: true, message: `${sensor.label} calibration saved.`, sensor: saved });
-  } catch (error) {
-    if (error.code === "ER_NO_SUCH_TABLE") {
-      return res.status(503).json({ success: false, message: calibration.MISSING_TABLE_MESSAGE });
+    if (rawValue === undefined || rawValue === null || rawValue === "") {
+      readings[sensor.key] = null;
+      continue;
     }
-    throw error;
+
+    provided += 1;
+    const value = Number(rawValue);
+
+    if (!Number.isFinite(value) || Math.abs(value) > 1e9) {
+      errors.push(`The ${sensor.label.toLowerCase()} value is not a number.`);
+    } else if (value < sensor.min || value > sensor.max) {
+      errors.push(`The ${sensor.label.toLowerCase()} value ${value} is outside ${sensor.min}–${sensor.max} ${sensor.unit}.`);
+    } else {
+      readings[sensor.key] = Number(value.toFixed(sensor.decimals));
+    }
   }
+
+  if (!provided) {
+    errors.push(`Send at least one of: ${SENSORS.map((sensor) => sensor.key).join(", ")}.`);
+  }
+
+  return errors.length ? { success: false, errors } : { success: true, readings };
 }
 
-// The Arduino/ESP32 posts raw probe values here; the stored calibration is
-// applied before the reading is written. Probes the board does not have are
-// omitted and stored as NULL.
 async function ingestReadings(req, res) {
-  const result = await calibration.calibrateRawReading(req.body || {});
+  const result = readPostedValues(req.body || {});
   if (!result.success) {
     return res.status(400).json({ success: false, message: "The reading could not be stored.", errors: result.errors });
   }
@@ -100,7 +106,5 @@ module.exports = {
   latest,
   listReadings,
   createDemoReading,
-  listCalibrations,
-  saveCalibration,
   ingestReadings,
 };
