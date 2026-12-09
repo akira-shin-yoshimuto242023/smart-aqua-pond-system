@@ -97,31 +97,39 @@ Use the username and password configured in `backend/.env` when running `npm run
 #define DEVICE_API_KEY "the-value-of-DEVICE_API_KEY"
 ```
 
-3. Match `RELAY_PINS` to your wiring. Leave `RELAY_ACTIVE_LOW` at `true` for the common active-low relay modules, or set it to `false` if your module turns on with HIGH.
-4. Flash the board. It polls `GET /api/controls/device` once a second and drives the pins, and posts the wired probes to `POST /api/sensors/readings` every 30 seconds; dashboard toggles reach the relays within about a second.
+3. Set `RELAYS` to your wiring. Leave `RELAY_ACTIVE_LOW` at `true` for the common active-low relay modules, or set it to `false` if your module turns on with HIGH.
+4. Flash the board. Once every 5 seconds it reads all wired probes and posts the real values to `POST /api/sensors/readings`. Once every second it reads `GET /api/controls/device` and drives the relay pins, so a dashboard toggle reaches the relay in about a second.
 
 If Wi-Fi drops, the sketch does not block: the relays hold their last state, it retries the connection every 5 seconds, and polling plus reading posts resume as soon as the link is back.
 
 The device key has one source, `DEVICE_API_KEY` in `backend/.env`; copy it into the untracked `device_secrets.h` so it never enters git. Rotating the key means updating `backend/.env`, the header, and restarting the backend.
 
 ### Sensor probes
-Edit `PROBES` in the sketch to match your hardware. Only the probes listed there are read and posted, so use `PROBE_OFF` for anything that is not wired:
+The sketch reads these probes and posts each value in the unit of its column:
 
-```cpp
-ProbeConfig PROBES[] = {
-  { "temperature",     PROBE_DS18B20, 4,  -1, 1.0,       0.0 },  // DS18B20 data pin
-  { "ph_level",        PROBE_ANALOG,  34, -1, -0.004477, 20.89 },  // analog pH module output
-  { "ammonia_level",   PROBE_ANALOG,  35, -1, 0.001221,  0.0 },  // analog ammonia module output
-  { "feed_weight",     PROBE_HX711,   32, 33, 0.0001,    0.0 },  // HX711 data pin, clock pin
-};
-```
+- `temperature` — DS18B20 on GPIO 4, in °C.
+- `water_level` — HC-SR04 with trig on GPIO 5 and echo on GPIO 34, in cm.
+- `ph_level` — ADS1115 A0, in pH.
+- `ammonia_level` — ADS1115 A1, in mg/L.
+- `tds_ppm` — ADS1115 A2, in ppm.
+- `turbidity_voltage` — ADS1115 A3, in V.
+- `feed_weight` — HX711 with data on GPIO 16 and clock on GPIO 17, in kg.
 
-- `PROBE_ANALOG` averages 8 samples and converts the counts with the probe's `scale` and `offset`, so the value is posted in the unit of the column. Use ADC1 pins (32–39); ADC2 pins cannot be read while Wi-Fi is on.
-- `PROBE_DS18B20` posts °C. Set `USE_DS18B20` to `1` and install the **OneWire** and **DallasTemperature** libraries first.
-- `PROBE_HX711` converts raw load-cell counts with `scale` (kg per count). Set `USE_HX711` to `1` and install the **HX711** library first.
-- The `scale` and `offset` values are starting points for testing. Measure your probes in the pond water and replace them before you trust the readings.
-- Probes whose library flag is `0` are skipped at boot with a serial message, so the sketch still compiles and runs without those libraries.
-- `READING_INTERVAL_MS` (default 30 s) controls how often readings are posted. Post the value in the unit the column stores, because the backend keeps it as sent.
+The ADS1115 uses I2C on SDA 21 and SCL 22, with gain 2/3, so its input range is 0 to 6.144 V. The load cell counts grams, so the sketch divides by 1000 before it sends the weight.
+
+- A probe with no usable value is not posted. The backend stores `NULL` for that column, and the board tells the Uno to switch off the matching lamp.
+- A turbidity voltage of 5 V or more is not posted, because the column keeps 0 to 5 V.
+- Change the calibration constants at the top of the sketch with numbers measured in the pond water: `PH_VOLTS_AT_4`, `PH_VOLTS_AT_8`, `AMMONIA_MG_PER_L_PER_VOLT` and `LOAD_CELL_COUNTS_PER_GRAM`. The ammonia constant starts at 1.0, so 1 V shows as 1 mg/L until you compare the reading with a test kit.
+
+### Relays
+The backend has four control keys, and the dashboard switches them:
+
+- `inlet_pump` — GPIO 26
+- `outlet_pump` — GPIO 27
+- `peristaltic_actuator` — GPIO 14
+- `fans` — GPIO 32
+
+The aerator on GPIO 25 stays on all the time. It has no dashboard key. The Uno buttons also toggle a relay, but the dashboard state replaces a button toggle at the next poll. Motor rules that switch a relay on a sensor value are not in the sketch yet.
 
 ### Posting readings
 Have the board post readings to `POST /api/sensors/readings` with the `x-device-key` header:
