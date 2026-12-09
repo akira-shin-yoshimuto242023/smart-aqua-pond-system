@@ -26,7 +26,7 @@ export function getApiBaseUrl() {
 }
 
 // Backend origin for files served outside /api, such as /ai-snapshots.
-export const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
+export const API_ORIGIN = getApiBaseUrl().replace(/\/api\/?$/, "");
 
 export function getToken() {
   if (typeof window === "undefined") return null;
