@@ -25,6 +25,9 @@ export function getApiBaseUrl() {
   }
 }
 
+// Backend origin for files served outside /api, such as /ai-snapshots.
+export const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
+
 export function getToken() {
   if (typeof window === "undefined") return null;
   return window.localStorage.getItem("smart_aqua_token");

@@ -9,3 +9,9 @@ out/
 .DS_Store
 Thumbs.db
 arduino/smart-aqua-relay/device_secrets.h
+test_model
+package-lock.json
+.venv/
+__pycache__/
+backend/uploads/
+weights*.pt

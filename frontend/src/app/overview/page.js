@@ -55,6 +55,13 @@ function formatValue(value, decimals = 1) {
   return Number.isFinite(number) ? number.toFixed(decimals) : value;
 }
 
+function formatWaterLevel(value) {
+  if (value === null || value === undefined) return "—";
+  // If > 100cm, warn it is too far
+  if (value > 100) return "FAR";
+  return `${value} cm`;
+}
+
 function formatTimestamp(timestamp) {
   if (!timestamp) return "No recorded timestamp";
 
@@ -90,6 +97,7 @@ export default function OverviewPage() {
 
   async function load() {
     setBusy(true);
+    // if (!reading) setLoading(true);
     try {
       const [latest, history] = await Promise.all([
         apiRequest("/sensors/latest"),
@@ -108,7 +116,16 @@ export default function OverviewPage() {
   }
 
   useEffect(() => {
+    // 1. Fetch immediately when page loads
     load();
+
+    // 2. Set up a "Heartbeat" to fetch every 3 seconds
+    const interval = setInterval(() => {
+      load();
+    }, 3000); 
+
+    // 3. Clean up the interval if the user leaves the page
+    return () => clearInterval(interval);
   }, []);
 
   return (
@@ -158,43 +175,70 @@ export default function OverviewPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 items-stretch gap-3 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-              <MetricCard
-                label="Temperature"
-                value={formatValue(reading?.temperature)}
-                unit="°C"
-                note="Recorded water temperature"
-                icon="temperature"
-                href="/records"
-              />
+           <div className="grid grid-cols-1 items-stretch gap-3 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+  <MetricCard
+    label="Temperature"
+    value={formatValue(reading?.temperature)}
+    unit="°C"
+    note="Recorded water temperature"
+    icon="temperature"
+    href="/records"
+  />
 
-              <MetricCard
-                label="pH level"
-                value={formatValue(reading?.ph_level)}
-                unit="pH"
-                note="Recorded acidity / alkalinity"
-                icon="droplet"
-                href="/records"
-              />
+  <MetricCard
+    label="pH level"
+    value={formatValue(reading?.ph_level)}
+    unit="pH"
+    note="Recorded acidity / alkalinity"
+    icon="droplet"
+    href="/records"
+  />
 
-              <MetricCard
-                label="Ammonia level"
-                value={formatValue(reading?.ammonia_level, 2)}
-                unit="mg/L"
-                note="Recorded ammonia measurement"
-                icon="ammonia"
-                href="/records"
-              />
+  <MetricCard
+    label="Ammonia level"
+    value={formatValue(reading?.ammonia_level, 2)}
+    unit="mg/L"
+    note="Recorded ammonia measurement"
+    icon="ammonia"
+    href="/records"
+  />
 
-              <MetricCard
-                label="Feed weight"
-                value={formatValue(reading?.feed_weight, 2)}
-                unit="kg"
-                note="Feed weight saved with this reading"
-                icon="weight"
-                href="/records"
-              />
-            </div>
+  <MetricCard
+    label="Water Level"
+    value={formatWaterLevel(reading?.water_level)}
+    unit=""
+    note="Distance from sensor"
+    icon="water"
+    href="/records"
+  />
+
+  <MetricCard
+    label="TDS"
+    value={formatValue(reading?.tds_ppm, 0)}
+    unit="ppm"
+    note="Total dissolved solids"
+    icon="droplet"
+    href="/records"
+  />
+
+  <MetricCard
+    label="Turbidity"
+    value={formatValue(reading?.turbidity_voltage, 2)}
+    unit="V"
+    note="Water clarity level"
+    icon="droplet"
+    href="/records"
+  />
+
+  <MetricCard
+    label="Feed Weight"
+    value={formatValue(reading?.feed_weight, 2)}
+    unit="kg"
+    note="Feed weight saved with this reading"
+    icon="weight"
+    href="/records"
+  />
+</div>
           </>
         )}
 
@@ -251,14 +295,17 @@ export default function OverviewPage() {
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                <th className="p-3">Timestamp</th>
-                <th className="p-3">Temp °C</th>
-                <th className="p-3">pH</th>
-                <th className="p-3">Ammonia mg/L</th>
-                <th className="p-3">Feed kg</th>
-                <th className="p-3">Status</th>
-              </tr>
+            <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+  <th className="p-3">Timestamp</th>
+  <th className="p-3">Temp °C</th>
+  <th className="p-3">pH</th>
+  <th className="p-3">NH3 mg/L</th>
+  <th className="p-3">Water Lvl</th>
+  <th className="p-3">TDS</th>
+  <th className="p-3">Turb</th>
+  <th className="p-3">Feed kg</th>
+  <th className="p-3">Status</th>
+</tr>
             </thead>
 
             <tbody>
@@ -267,20 +314,13 @@ export default function OverviewPage() {
                   key={row.id}
                   className="border-b border-slate-100 last:border-0 hover:bg-slate-50"
                 >
-                  <td className="whitespace-nowrap p-3 text-slate-600">
-                    {formatTimestamp(row.timestamp)}
-                  </td>
-
-                  <td className="p-3 font-medium">
-                    {formatValue(row.temperature)}
-                  </td>
-
-                  <td className="p-3">{formatValue(row.ph_level)}</td>
-
-                  <td className="p-3">{formatValue(row.ammonia_level, 2)}</td>
-
-                  <td className="p-3">{formatValue(row.feed_weight, 2)}</td>
-
+                 <td className="p-3 font-medium">{formatValue(row.temperature)}</td>
+<td className="p-3">{formatValue(row.ph_level)}</td>
+<td className="p-3">{formatValue(row.ammonia_level, 2)}</td>
+<td className="p-3">{formatWaterLevel(row.avg_water_level)}</td>
+<td className="p-3">{formatValue(row.avg_tds_ppm, 0)}</td>
+<td className="p-3">{formatValue(row.avg_turbidity_voltage, 2)}</td>
+<td className="p-3">{formatValue(row.feed_weight, 2)}</td>
                   <td className="p-3">
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusStyle(

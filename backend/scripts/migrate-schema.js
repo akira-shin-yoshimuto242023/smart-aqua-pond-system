@@ -10,6 +10,15 @@ const READING_COLUMNS = {
   ph_level: "DECIMAL(3,1)",
   ammonia_level: "DECIMAL(4,2)",
   feed_weight: "DECIMAL(5,2)",
+  water_level: "INT",
+  tds_ppm: "DECIMAL(8,2)",
+  turbidity_voltage: "DECIMAL(4,2)",
+};
+
+const MINUTE_COLUMNS = {
+  avg_tds_ppm: "DECIMAL(8,2)",
+  avg_turbidity_voltage: "DECIMAL(4,2)",
+  avg_water_level: "INT",
 };
 
 // schema.sql is the single source of truth for the database. The CREATE DATABASE
@@ -57,8 +66,17 @@ async function updateExistingTables() {
   // A board may only carry some probes, so an absent value is stored as NULL.
   const readings = await tableColumns("sensor_readings");
   for (const [column, type] of Object.entries(READING_COLUMNS)) {
-    if (readings.get(column) === "NO") {
+    if (!readings.has(column)) {
+      await pool.execute(`ALTER TABLE sensor_readings ADD COLUMN ${column} ${type} NULL`);
+    } else if (readings.get(column) === "NO") {
       await pool.execute(`ALTER TABLE sensor_readings MODIFY ${column} ${type} NULL`);
+    }
+  }
+
+  const minute = await tableColumns("sensor_readings_minute");
+  for (const [column, type] of Object.entries(MINUTE_COLUMNS)) {
+    if (!minute.has(column)) {
+      await pool.execute(`ALTER TABLE sensor_readings_minute ADD COLUMN ${column} ${type} NULL`);
     }
   }
 }

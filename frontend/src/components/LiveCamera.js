@@ -5,6 +5,13 @@ import Icon from "./Icon";
 import IconNote from "./IconNote";
 import { apiRequest } from "../services/api";
 
+const DEVICE_ID_KEY = "smart-aqua-camera-device-id";
+
+function savedDeviceId() {
+  if (typeof window === "undefined") return "";
+  return window.localStorage.getItem(DEVICE_ID_KEY) || "";
+}
+
 export default function LiveCamera({ title = "Live Footage" }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -14,6 +21,8 @@ export default function LiveCamera({ title = "Live Footage" }) {
   const [message, setMessage] = useState("");
   const [streamFailed, setStreamFailed] = useState(false);
   const [streamAttempt, setStreamAttempt] = useState(0);
+  const [devices, setDevices] = useState([]);
+  const [deviceId, setDeviceId] = useState("");
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -24,7 +33,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
     setActive(false);
   }, []);
 
-  const startCamera = useCallback(async () => {
+  const startCamera = useCallback(async (nextId) => {
     setMessage("");
     setStreamFailed(false);
 
@@ -38,17 +47,43 @@ export default function LiveCamera({ title = "Live Footage" }) {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: {
+          ...(nextId ? { deviceId: { exact: nextId } } : {}),
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
         audio: false,
       });
       streamRef.current = stream;
       if (videoRef.current) videoRef.current.srcObject = stream;
       setActive(true);
+
+      // Labels are only readable once the browser has granted camera access.
+      const listed = (await navigator.mediaDevices.enumerateDevices()).filter(
+        (device) => device.kind === "videoinput"
+      );
+      setDevices(listed);
+
+      const chosen = stream.getVideoTracks()[0]?.getSettings?.().deviceId || nextId || "";
+      if (chosen) {
+        setDeviceId(chosen);
+        window.localStorage.setItem(DEVICE_ID_KEY, chosen);
+      }
     } catch (err) {
       if (err.name === "NotAllowedError") {
         setMessage("Camera permission was denied. Allow camera access in the browser, then try again.");
       } else if (err.name === "NotFoundError") {
         setMessage("No USB camera was found. Connect the webcam, then try again.");
+      } else if (err.name === "OverconstrainedError") {
+        // The saved camera was unplugged, so list what is attached now and let it be re-picked.
+        window.localStorage.removeItem(DEVICE_ID_KEY);
+        setDeviceId("");
+        setDevices(
+          (await navigator.mediaDevices.enumerateDevices()).filter(
+            (device) => device.kind === "videoinput"
+          )
+        );
+        setMessage("That camera is not available right now. Pick another one.");
       } else {
         setMessage(`Could not start the camera (${err.name}).`);
       }
@@ -57,6 +92,12 @@ export default function LiveCamera({ title = "Live Footage" }) {
     }
   }, [stopCamera]);
 
+  const selectDevice = (id) => {
+    setDeviceId(id);
+    window.localStorage.setItem(DEVICE_ID_KEY, id);
+    startCamera(id);
+  };
+
   useEffect(() => {
     let cancelled = false;
 
@@ -64,7 +105,11 @@ export default function LiveCamera({ title = "Live Footage" }) {
       .then((data) => {
         if (cancelled) return;
         setCamera(data.camera);
-        if (data.camera?.mode === "usb") startCamera();
+        if (data.camera?.mode === "usb") {
+          const saved = savedDeviceId();
+          setDeviceId(saved);
+          startCamera(saved);
+        }
       })
       .catch((err) => {
         if (!cancelled) setMessage(err.message);
@@ -80,6 +125,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
   }, [startCamera]);
 
   const usingStream = camera?.mode === "stream" && camera.streamUrl;
+  const activeLabel = devices.find((device) => device.deviceId === deviceId)?.label;
 
   // MJPEG devices drop connections often; retry without asking the operator to click.
   useEffect(() => {
@@ -117,6 +163,23 @@ export default function LiveCamera({ title = "Live Footage" }) {
               <Icon name="refresh" size={14} /> Reload
             </button>
           </div>
+        )}
+
+        {!usingStream && devices.length > 1 && (
+          <label className="flex w-full shrink-0 items-center gap-2 text-xs font-semibold text-slate-500 sm:w-auto">
+            Camera
+            <select
+              value={deviceId}
+              onChange={(event) => selectDevice(event.target.value)}
+              className="min-h-11 w-full max-w-[16rem] rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 sm:w-auto"
+            >
+              {devices.map((device, index) => (
+                <option key={device.deviceId} value={device.deviceId}>
+                  {device.label || `Camera ${index + 1}`}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
       </div>
 
@@ -173,12 +236,12 @@ export default function LiveCamera({ title = "Live Footage" }) {
           <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <IconNote type={message ? "warning" : "info"} className="flex-1 text-xs">
               {active
-                ? "Showing the USB webcam connected to this computer."
+                ? `Showing ${activeLabel || "the selected camera"} on this computer.`
                 : message || "The pond camera starts automatically when this page opens."}
               {message && !active && (
                 <button
                   type="button"
-                  onClick={startCamera}
+                  onClick={() => startCamera(deviceId)}
                   disabled={starting}
                   className="ml-2 inline-flex min-h-8 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-60"
                 >

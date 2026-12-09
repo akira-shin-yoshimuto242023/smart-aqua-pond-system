@@ -10,7 +10,7 @@ const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 
 // The backend computer's LAN address, with no trailing slash.
 // Example: http://192.168.1.20:5000
-const char* BACKEND_URL = "http://YOUR_BACKEND_IP:5000";
+const char* BACKEND_URL = "http://192.168.1.42:5000";
 
 // Device key lives in device_secrets.h, which is untracked and generated from backend/.env.
 #include "device_secrets.h"
