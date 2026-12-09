@@ -146,8 +146,10 @@ CAMERA_STREAM_URL=http://192.168.1.50:81/stream
 - The address must be reachable from the computer running the browser, so keep the camera and the laptop on the same network and use the camera's LAN address, never `localhost`.
 - The ESP32-CAM `camera_web_server` sketch serves `http://<ip>:81/stream`; IP webcams commonly use `/mjpeg`, `/video.mjpg`, or `/mjpg/video.mjpg`. Open the address directly in a browser tab first to confirm it shows video, then paste it into `.env`. Use the stream address, not a single-frame snapshot address.
 - If the feed drops, the panel shows "Stream unavailable" and retries every 8 seconds; **Reload** forces an immediate retry.
-- With `CAMERA_STREAM_URL` left empty, the browser webcam starts automatically when the page opens. The page opens an attached USB camera directly. When no USB camera is attached, it uses the camera in the computer. It switches when a USB camera is plugged in or removed while the page is open.
-- When `CAMERA_STREAM_URL` is set, the Live Footage panel shows a **Pond camera** and a **This computer** switch. The operator can move between the two at any time. The page keeps the last choice and opens it again next time.
+- `CAMERA_STREAM_URL=auto` (or empty) builds the stream address from the page address and port 8090, so the same setting works on this computer and on a phone in the network. Set a full address only when the AI worker runs on another device.
+- The backend asks the stream address for a reply before the page opens it. When the worker answers, the page shows the pond camera. When it does not answer, the page shows the camera in this computer and says why, with the address it tried.
+- The **Pond camera** and **This computer** switch moves between the two at any time. The page keeps the last choice and opens it again next time.
+- On the computer camera, the page opens an attached USB camera directly and falls back to the camera in the computer. It switches when a USB camera is plugged in or removed while the page is open.
 
 ### Live view from the AI worker
 `ai-worker.py` already holds the pond camera, so it serves its annotated frames as MJPEG on port 8090. The browser needs no camera permission, so the feed also shows on a phone.

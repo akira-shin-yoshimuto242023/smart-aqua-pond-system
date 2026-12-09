@@ -16,8 +16,9 @@ function savedDeviceId() {
 // The operator can show the pond camera or the computer camera. The last
 // choice is kept, so the page opens the same view again next time.
 function savedSource() {
-  if (typeof window === "undefined") return "webcam";
-  return window.localStorage.getItem(SOURCE_KEY) === "stream" ? "stream" : "webcam";
+  if (typeof window === "undefined") return null;
+  const value = window.localStorage.getItem(SOURCE_KEY);
+  return value === "stream" || value === "webcam" ? value : null;
 }
 
 // A USB camera usually says so in its label; a built-in camera says
@@ -193,11 +194,16 @@ export default function LiveCamera({ title = "Live Footage" }) {
       .then((data) => {
         if (cancelled) return;
         setCamera(data.camera);
-        if (savedSource() === "stream" && data.camera?.streamUrl) {
-          setSource("stream");
-        } else {
+        const saved = savedSource();
+        if (!data.camera?.reachable) {
+          // No pond camera answers, so the camera in this computer is used.
           setSource("webcam");
           startPreferredCamera();
+        } else if (saved === "webcam") {
+          setSource("webcam");
+          startPreferredCamera();
+        } else {
+          setSource("stream");
         }
       })
       .catch((err) => {
@@ -357,7 +363,10 @@ export default function LiveCamera({ title = "Live Footage" }) {
             {streamFailed && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/70 p-6 text-center text-sm text-white">
                 <Icon name="warning" size={30} className="text-amber-300" />
-                <p>The configured camera stream could not be loaded. Check the device address and network.</p>
+                <p>
+                  The pond camera at {camera.streamUrl} did not answer. Check that the AI worker runs and
+                  that port 8090 is open, or use the camera in this computer.
+                </p>
                 <button
                   type="button"
                   onClick={() => changeSource("webcam")}
@@ -371,7 +380,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
           <IconNote type={streamFailed ? "warning" : "info"} className="mt-3 text-xs">
             {streamFailed
               ? "Stream error. Retrying automatically; use Reload after checking the camera connection."
-              : "Streaming from the pond camera. Use the switch above to show the camera in this computer."}
+              : `Streaming from the pond camera at ${camera.streamUrl}. Use the switch above to show the camera in this computer.`}
           </IconNote>
         </>
       ) : (
@@ -399,6 +408,12 @@ export default function LiveCamera({ title = "Live Footage" }) {
               </div>
             )}
           </div>
+
+          {camera?.streamUrl && camera.reachable === false && (
+            <IconNote type="warning" className="mt-3 text-xs">
+              {`The pond camera at ${camera.streamUrl} did not answer, so the camera in this computer is used. Start the AI worker on the pond device to use the pond camera.`}
+            </IconNote>
+          )}
 
           <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <IconNote type={message ? "warning" : "info"} className="flex-1 text-xs">
