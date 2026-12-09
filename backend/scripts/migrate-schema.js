@@ -21,6 +21,21 @@ const MINUTE_COLUMNS = {
   avg_water_level: "INT",
 };
 
+// Demo rows for a new database only, so a repeated migrate run never adds
+// duplicate fish records.
+const DEMO_FISH = [
+  ["Betta fish", "Halfmoon", "Alive", "2026-08-14 09:15:00", null, null, 4],
+  ["Betta fish", "Crowntail", "Alive", "2026-08-14 09:20:00", null, null, 3],
+  ["Betta fish", "Plakat", "Sold", "2026-07-02 10:05:00", null, null, 5],
+  ["Betta fish", "Veiltail", "Dead", "2026-06-18 11:40:00", "2026-08-30 07:25:00", "Bacterial fin rot", 2],
+  ["Betta fish", "Double Tail", "Alive", "2026-10-05 14:00:00", null, null, 4],
+  ["Goldfish", "Common", "Alive", "2026-05-21 08:00:00", null, null, 145],
+  ["Goldfish", "Fantail", "Alive", "2026-06-09 09:30:00", null, null, 92],
+  ["Goldfish", "Oranda", "Alive", "2026-07-27 10:45:00", null, null, 118],
+  ["Goldfish", "Ryukin", "Dead", "2026-04-15 08:20:00", "2026-09-02 06:50:00", "Swim bladder disease", 76],
+  ["Goldfish", "Comet", "Sold", "2026-09-30 13:10:00", null, null, 63],
+];
+
 // schema.sql is the single source of truth for the database. The CREATE DATABASE
 // and USE lines are skipped because the pool is already bound to DB_NAME and the
 // app user may not be allowed to create databases.
@@ -81,6 +96,16 @@ async function updateExistingTables() {
   }
 }
 
+async function seedDemoFish() {
+  const [rows] = await pool.query("SELECT COUNT(*) AS total FROM fish_inventory");
+  if (Number(rows[0].total) > 0) return;
+  await pool.query(
+    "INSERT INTO fish_inventory (species, category, status, date_added, date_deceased, cause_of_death, estimated_weight_grams) VALUES ?",
+    [DEMO_FISH]
+  );
+  console.log(`Seeded ${DEMO_FISH.length} demo fish records.`);
+}
+
 async function migrate() {
   const statements = readStatements();
 
@@ -88,6 +113,7 @@ async function migrate() {
     await pool.query(statement);
   }
   await updateExistingTables();
+  await seedDemoFish();
 
   console.log(`Database schema ready (${statements.length} statements applied from schema.sql).`);
 }
