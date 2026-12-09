@@ -6,10 +6,18 @@ import IconNote from "./IconNote";
 import { apiRequest } from "../services/api";
 
 const DEVICE_ID_KEY = "smart-aqua-camera-device-id";
+const SOURCE_KEY = "smart-aqua-camera-source";
 
 function savedDeviceId() {
   if (typeof window === "undefined") return "";
   return window.localStorage.getItem(DEVICE_ID_KEY) || "";
+}
+
+// The operator can show the pond camera or the computer camera. The last
+// choice is kept, so the page opens the same view again next time.
+function savedSource() {
+  if (typeof window === "undefined") return "webcam";
+  return window.localStorage.getItem(SOURCE_KEY) === "stream" ? "stream" : "webcam";
 }
 
 // A USB camera usually says so in its label; a built-in camera says
@@ -42,7 +50,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
   const [message, setMessage] = useState("");
   const [streamFailed, setStreamFailed] = useState(false);
   const [streamAttempt, setStreamAttempt] = useState(0);
-  const [preferWebcam, setPreferWebcam] = useState(false);
+  const [source, setSource] = useState("webcam");
   const [devices, setDevices] = useState([]);
   const [deviceId, setDeviceId] = useState("");
 
@@ -111,7 +119,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
       } else if (err.name === "NotFoundError") {
         setMessage("No camera was found. Connect the USB webcam, then try again.");
       } else if (err.name === "OverconstrainedError") {
-        // The saved camera was unplugged, so list what is attached now and let it be re-picked.
+        // The saved camera is unplugged, so use the camera that is attached now.
         window.localStorage.removeItem(DEVICE_ID_KEY);
         setDeviceId("");
         setDevices(
@@ -119,7 +127,11 @@ export default function LiveCamera({ title = "Live Footage" }) {
             (device) => device.kind === "videoinput"
           )
         );
-        setMessage("That camera is not available right now. Pick another one.");
+        setMessage("The saved camera is not connected, so the camera in this computer is used instead.");
+        if (nextId) {
+          // Retry after this call settles, so the retry owns the "starting" state.
+          window.setTimeout(() => startCamera(""), 0);
+        }
       } else {
         setMessage(`Could not start the camera (${err.name}).`);
       }
@@ -135,6 +147,45 @@ export default function LiveCamera({ title = "Live Footage" }) {
     startCamera(id);
   };
 
+  // Opens the best camera in one step. Once the browser grants camera access it
+  // names the cameras, so the USB webcam opens directly. Without that list, one
+  // camera opens first to get the permission, then the USB webcam replaces it.
+  // When no USB webcam is attached, the camera in the computer is used.
+  const startPreferredCamera = useCallback(async () => {
+    const media = typeof navigator !== "undefined" ? navigator.mediaDevices : null;
+    if (!media?.getUserMedia) {
+      setMessage("Camera access needs a localhost or HTTPS address.");
+      return "";
+    }
+
+    const saved = savedDeviceId();
+    const listed = (await media.enumerateDevices()).filter(
+      (device) => device.kind === "videoinput"
+    );
+
+    if (listed.some((device) => device.label)) {
+      const preferred = pickPreferredCamera(listed, saved);
+      setDevices(listed);
+      setDeviceId(preferred);
+      return startCamera(preferred);
+    }
+
+    const opened = await startCamera(saved);
+    if (!opened) return opened;
+
+    const afterGrant = (await media.enumerateDevices()).filter(
+      (device) => device.kind === "videoinput"
+    );
+    setDevices(afterGrant);
+    const preferred = pickPreferredCamera(afterGrant, saved);
+    if (preferred && preferred !== opened) {
+      setDeviceId(preferred);
+      window.localStorage.setItem(DEVICE_ID_KEY, preferred);
+      return startCamera(preferred);
+    }
+    return opened;
+  }, [startCamera]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -142,24 +193,11 @@ export default function LiveCamera({ title = "Live Footage" }) {
       .then((data) => {
         if (cancelled) return;
         setCamera(data.camera);
-        if (data.camera?.mode === "usb") {
-          const saved = savedDeviceId();
-          setDeviceId(saved);
-          // Start the default camera, then read the labels and switch to the
-          // attached USB camera if it is not the one that opened.
-          startCamera(saved).then(async (opened) => {
-            if (cancelled || !opened) return;
-            const listed = (await navigator.mediaDevices.enumerateDevices()).filter(
-              (device) => device.kind === "videoinput"
-            );
-            setDevices(listed);
-            const preferred = pickPreferredCamera(listed, saved);
-            if (preferred && preferred !== opened) {
-              setDeviceId(preferred);
-              window.localStorage.setItem(DEVICE_ID_KEY, preferred);
-              startCamera(preferred);
-            }
-          });
+        if (savedSource() === "stream" && data.camera?.streamUrl) {
+          setSource("stream");
+        } else {
+          setSource("webcam");
+          startPreferredCamera();
         }
       })
       .catch((err) => {
@@ -173,10 +211,25 @@ export default function LiveCamera({ title = "Live Footage" }) {
         streamRef.current = null;
       }
     };
-  }, [startCamera]);
+  }, [startPreferredCamera]);
 
-  const usingStream = camera?.mode === "stream" && camera.streamUrl && !preferWebcam;
+  const usingStream = source === "stream" && Boolean(camera?.streamUrl);
   const activeLabel = devices.find((device) => device.deviceId === deviceId)?.label;
+
+  // Free switch between the pond camera and the camera in this computer.
+  const changeSource = (next) => {
+    if (next === source) return;
+    setSource(next);
+    window.localStorage.setItem(SOURCE_KEY, next);
+    setMessage("");
+    if (next === "stream") {
+      stopCamera();
+      setStreamFailed(false);
+      setStreamAttempt((value) => value + 1);
+    } else {
+      startPreferredCamera();
+    }
+  };
 
   // A camera plugged in or removed while this page is open is picked up here.
   useEffect(() => {
@@ -232,23 +285,45 @@ export default function LiveCamera({ title = "Live Footage" }) {
           </div>
         </div>
 
-        {usingStream && (
-          <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${streamFailed ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`}>
-              {streamFailed ? "Stream unavailable" : "Stream configured"}
-            </span>
+        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          {Boolean(camera?.streamUrl) && (
+            <div
+              className="flex min-h-11 items-center rounded-lg border border-slate-300 p-0.5"
+              role="group"
+              aria-label="Live feed source"
+            >
+              <button
+                type="button"
+                onClick={() => changeSource("stream")}
+                aria-pressed={usingStream}
+                className={`min-h-10 flex-1 rounded-md px-3 text-xs font-semibold ${usingStream ? "bg-teal-700 text-white" : "text-slate-700 hover:bg-slate-50"}`}
+              >
+                Pond camera
+              </button>
+              <button
+                type="button"
+                onClick={() => changeSource("webcam")}
+                aria-pressed={!usingStream}
+                className={`min-h-10 flex-1 rounded-md px-3 text-xs font-semibold ${!usingStream ? "bg-teal-700 text-white" : "text-slate-700 hover:bg-slate-50"}`}
+              >
+                This computer
+              </button>
+            </div>
+          )}
+
+          {usingStream && (
             <button
               type="button"
               onClick={() => {
                 setStreamFailed(false);
                 setStreamAttempt((value) => value + 1);
               }}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Icon name="refresh" size={14} /> Reload
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
         {!usingStream && devices.length > 1 && (
           <label className="flex w-full shrink-0 items-center gap-2 text-xs font-semibold text-slate-500 sm:w-auto">
@@ -285,10 +360,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
                 <p>The configured camera stream could not be loaded. Check the device address and network.</p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setPreferWebcam(true);
-                    startCamera(deviceId);
-                  }}
+                  onClick={() => changeSource("webcam")}
                   className="min-h-11 rounded-lg border border-white/40 px-4 text-xs font-semibold text-white hover:bg-white/10"
                 >
                   Use this computer's camera
@@ -299,7 +371,7 @@ export default function LiveCamera({ title = "Live Footage" }) {
           <IconNote type={streamFailed ? "warning" : "info"} className="mt-3 text-xs">
             {streamFailed
               ? "Stream error. Retrying automatically; use Reload after checking the camera connection."
-              : "Streaming from the camera device address configured on the server."}
+              : "Streaming from the pond camera. Use the switch above to show the camera in this computer."}
           </IconNote>
         </>
       ) : (
@@ -332,11 +404,14 @@ export default function LiveCamera({ title = "Live Footage" }) {
             <IconNote type={message ? "warning" : "info"} className="flex-1 text-xs">
               {active
                 ? `Showing ${activeLabel || "the selected camera"} on this computer.`
-                : message || "The attached USB camera starts automatically when this page opens."}
+                : message ||
+                  (camera?.streamUrl
+                    ? "The USB webcam starts on its own when it is connected; without it, the camera in this computer is used. Use the switch above for the pond camera."
+                    : "The USB webcam starts on its own when it is connected. Without it, the camera in this computer is used.")}
               {message && !active && (
                 <button
                   type="button"
-                  onClick={() => startCamera(deviceId)}
+                  onClick={() => startPreferredCamera()}
                   disabled={starting}
                   className="ml-2 inline-flex min-h-8 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 text-[11px] font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-60"
                 >
